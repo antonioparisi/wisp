@@ -19,8 +19,7 @@
         "visible": false,
         "decorations": true,
         "resizable": false,
-        "center": true,
-        "devtools": true
+        "center": true
       },
       {
         "title": "Wisp",
@@ -70,7 +69,10 @@
   },
   "bundle": {
     "macOS": {
-      "infoPlist": "Info.plist"
+      "infoPlist": "Info.plist",
+      "frameworks": [
+        "libs/libswift_Concurrency.dylib"
+      ]
     },
     "active": true,
     "targets": "all",

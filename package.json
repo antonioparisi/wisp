@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "tauri:dev": "DYLD_LIBRARY_PATH=\"/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.5/macosx:$DYLD_LIBRARY_PATH\" tauri dev",
-    "tauri:build": "DYLD_LIBRARY_PATH=\"/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.5/macosx:$DYLD_LIBRARY_PATH\" tauri build && bash src-tauri/scripts/copy-bundle-files.sh"
+    "tauri:build": "DYLD_LIBRARY_PATH=\"/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.5/macosx:$DYLD_LIBRARY_PATH\" tauri build"
   },
   "dependencies": {
     "@tauri-apps/api": "^2"
