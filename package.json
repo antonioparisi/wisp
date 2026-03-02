@@ -1,0 +1,21 @@
+{
+  "name": "tauri-app",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "tauri": "tauri",
+    "tauri:dev": "DYLD_LIBRARY_PATH=\"/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.5/macosx:$DYLD_LIBRARY_PATH\" tauri dev",
+    "tauri:build": "DYLD_LIBRARY_PATH=\"/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.5/macosx:$DYLD_LIBRARY_PATH\" tauri build && bash src-tauri/scripts/copy-bundle-files.sh"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.10.0",
+    "vite": "^7.0.4"
+  }
+}

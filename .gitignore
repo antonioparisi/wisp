@@ -1,0 +1,24 @@
+# Rust / Tauri
+src-tauri/target/
+src-tauri/gen/
+src-tauri/__MACOSX/
+
+# Node
+node_modules/
+dist/
+
+# macOS
+.DS_Store
+
+# Logs
+*.log
+
+# Models (too large to commit)
+src-tauri/*.bin
+src-tauri/*.mlmodelc
+src-tauri/*.mlpackage
+src-tauri/*.zip
+
+# IDE
+.vscode/
+.idea/

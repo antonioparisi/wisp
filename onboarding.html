@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Wisp Setup</title>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper:      #f7f4ef;
+    --paper-dark: #ede9e0;
+    --ink:        #1a1814;
+    --ink-light:  #6b6560;
+    --ink-faint:  #b8b2a8;
+    --accent:     #2d6a4f;
+    --rule:       rgba(26,24,20,0.08);
+    --danger:     #c0392b;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--paper-dark);
+    font-family: 'Lora', Georgia, serif;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+    overflow: hidden;
+  }
+
+  .app {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: var(--paper);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .app::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: repeating-linear-gradient(
+      transparent, transparent 27px,
+      var(--rule) 27px, var(--rule) 28px
+    );
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.4;
+  }
+
+  .header {
+    position: relative;
+    z-index: 10;
+    padding: 14px 20px 12px;
+    border-bottom: 1px solid var(--rule);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--paper);
+    -webkit-app-region: drag;
+    flex-shrink: 0;
+  }
+
+  .wordmark {
+    font-family: 'Lora', serif;
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+  }
+  .wordmark span { color: var(--accent); }
+
+  .header-sub {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+  }
+
+  /* Steps */
+  .steps {
+    position: relative;
+    z-index: 1;
+    overflow: hidden;
+    /* height driven by window resize — just needs to fill available space */
+    flex: 1;
+    min-height: 0;
+  }
+
+  .step {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 22px 24px 16px;
+    opacity: 0;
+    transform: translateX(20px);
+    transition: opacity 0.25s, transform 0.25s;
+    pointer-events: none;
+    overflow-y: auto;
+  }
+  .step.active {
+    opacity: 1;
+    transform: translateX(0);
+    pointer-events: all;
+  }
+  .step.exit {
+    opacity: 0;
+    transform: translateX(-20px);
+  }
+
+  .step-eyebrow {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--ink-faint);
+    margin-bottom: 10px;
+  }
+
+  .step-title {
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 1.3;
+    margin-bottom: 10px;
+  }
+  .step-title span { color: var(--accent); }
+
+  .step-body {
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--ink-light);
+    margin-bottom: 20px;
+  }
+
+  /* Download phase */
+  .download-box {
+    background: rgba(255,255,255,0.6);
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    padding: 16px 18px;
+    margin-bottom: 12px;
+  }
+
+  .download-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 8px;
+  }
+
+  .download-name {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--ink);
+  }
+
+  .download-size {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--ink-faint);
+  }
+
+  .progress-track {
+    height: 4px;
+    background: var(--paper-dark);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-bottom: 6px;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 2px;
+    width: 0%;
+    transition: width 0.2s linear;
+  }
+
+  .progress-fill.indeterminate {
+    width: 40% !important;
+    animation: indeterminate 1.4s ease-in-out infinite;
+  }
+
+  @keyframes indeterminate {
+    0%   { transform: translateX(-100%); }
+    100% { transform: translateX(350%); }
+  }
+
+  .download-status {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--ink-faint);
+  }
+
+  .download-status.done  { color: var(--accent); }
+  .download-status.error { color: var(--danger); }
+
+  /* Compile phase */
+  .compile-box {
+    background: rgba(255,255,255,0.6);
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    opacity: 0.4;
+    transition: opacity 0.3s;
+  }
+  .compile-box.active { opacity: 1; }
+
+  .compile-spinner {
+    width: 16px; height: 16px;
+    border: 2px solid var(--rule);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: none;
+  }
+  .compile-box.active .compile-spinner { display: block; animation: spin 0.8s linear infinite; }
+  .compile-box.done .compile-spinner   { display: none; }
+
+  .compile-check {
+    width: 16px; height: 16px;
+    color: var(--accent);
+    font-size: 14px;
+    flex-shrink: 0;
+    display: none;
+  }
+  .compile-box.done .compile-check { display: block; }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .compile-text {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--ink-light);
+  }
+
+  /* Permission rows */
+  .perm-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: rgba(255,255,255,0.6);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    padding: 9px 14px;
+    margin-bottom: 6px;
+    transition: background 0.15s;
+  }
+
+  .perm-icon {
+    font-size: 18px;
+    width: 28px;
+    text-align: center;
+    flex-shrink: 0;
+  }
+
+  .perm-info { flex: 1; }
+  .perm-name {
+    font-size: 13px;
+    font-weight: 500;
+    margin-bottom: 2px;
+  }
+  .perm-desc {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--ink-faint);
+  }
+
+  .perm-btn {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    padding: 5px 12px;
+    border-radius: 5px;
+    border: 1px solid var(--rule);
+    background: var(--paper-dark);
+    color: var(--ink-light);
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .perm-btn:hover { background: var(--paper); border-color: var(--ink-faint); color: var(--ink); }
+  .perm-btn.granted { color: var(--accent); border-color: rgba(45,106,79,0.2); background: #eef5f1; cursor: default; }
+
+  /* Footer */
+  .footer {
+    position: relative;
+    z-index: 10;
+    flex-shrink: 0;
+    padding: 12px 20px;
+    border-top: 1px solid var(--rule);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--paper);
+  }
+
+  .step-dots {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--ink-faint);
+    transition: background 0.2s, transform 0.2s;
+  }
+  .dot.active { background: var(--accent); transform: scale(1.2); }
+
+  .btn-next {
+    padding: 8px 22px;
+    border: none;
+    border-radius: 6px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    background: var(--ink);
+    color: var(--paper);
+    transition: background 0.15s, opacity 0.15s;
+  }
+  .btn-next:hover { background: #2d2a26; }
+  .btn-next:disabled { opacity: 0.3; cursor: not-allowed; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="header">
+    <div class="wordmark">wi<span>s</span>p</div>
+    <div class="header-sub">setup</div>
+  </div>
+
+  <div class="steps">
+
+    <!-- Step 0: Download -->
+    <div class="step active" id="step-0">
+      <div class="step-eyebrow">Step 1 of 3</div>
+      <div class="step-title">Downloading <span>AI model</span></div>
+      <div class="step-body">
+        Wisp transcribes entirely on your device —
+        your voice never touches a server. This is a
+        one-time download of about 1.6 GB.
+      </div>
+
+      <div class="download-box">
+        <div class="download-label">
+          <span class="download-name">Transcription model</span>
+          <span class="download-size" id="dlSize">—</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill indeterminate" id="progressFill"></div>
+        </div>
+        <div class="download-status" id="dlStatus">Connecting…</div>
+      </div>
+
+      <div class="compile-box" id="compileBox">
+        <div class="compile-spinner"></div>
+        <span class="compile-check">✓</span>
+        <div class="compile-text" id="compileText">Core ML compile — runs once after download</div>
+      </div>
+    </div>
+
+    <!-- Step 1: Permissions -->
+    <div class="step" id="step-1">
+      <div class="step-eyebrow">Step 2 of 3</div>
+      <div class="step-title">Grant <span>permissions</span></div>
+      <div class="step-body">
+        Wisp needs a few permissions to work.
+        Click each to open System Settings.
+      </div>
+
+      <div class="perm-row" id="rowMic">
+        <div class="perm-icon">🎙️</div>
+        <div class="perm-info">
+          <div class="perm-name">Microphone</div>
+          <div class="perm-desc">For dictation recording</div>
+        </div>
+        <button class="perm-btn" id="btnMic" onclick="openPref('mic')">Allow access</button>
+      </div>
+
+      <div class="perm-row" id="rowAcc">
+        <div class="perm-icon">♿</div>
+        <div class="perm-info">
+          <div class="perm-name">Accessibility</div>
+          <div class="perm-desc">To type transcribed text</div>
+        </div>
+        <button class="perm-btn" id="btnAcc" onclick="openPref('acc')">Open Settings</button>
+      </div>
+
+      <div class="perm-row" id="rowScr">
+        <div class="perm-icon">🖥️</div>
+        <div class="perm-info">
+          <div class="perm-name">Screen Recording</div>
+          <div class="perm-desc">For meeting audio capture</div>
+        </div>
+        <button class="perm-btn" id="btnScr" onclick="openPref('scr')">Open Settings</button>
+      </div>
+    </div>
+
+    <!-- Step 2: Done -->
+    <div class="step" id="step-2">
+      <div class="step-eyebrow">Step 3 of 3</div>
+      <div class="step-title">You're <span>ready</span></div>
+      <div class="step-body">
+        Hold <strong>⇧ ⌥ D</strong> to start recording.<br>
+        Release to transcribe and type.<br><br>
+        Find Wisp in your menu bar anytime.
+      </div>
+    </div>
+
+  </div>
+
+  <div class="footer">
+    <div class="step-dots">
+      <div class="dot active" id="dot-0"></div>
+      <div class="dot" id="dot-1"></div>
+      <div class="dot" id="dot-2"></div>
+    </div>
+    <button class="btn-next" id="btnNext" disabled>Continue</button>
+  </div>
+
+</div>
+<script>
+const { invoke } = window.__TAURI__.core;
+const { listen }  = window.__TAURI__.event;
+
+let currentStep = 0;
+let downloadDone = false;
+let compileDone  = false;
+
+// ── Download events ───────────────────────────────────────────────────────────
+
+listen('download-started', () => {
+  document.getElementById('dlStatus').textContent = 'Downloading…';
+});
+
+listen('download-progress', (e) => {
+  const { downloaded, total, percent } = e.payload;
+  const fill = document.getElementById('progressFill');
+  fill.classList.remove('indeterminate');
+  fill.style.width = percent.toFixed(1) + '%';
+
+  const dl  = (downloaded / 1e9).toFixed(2);
+  const tot = total > 0 ? (total / 1e9).toFixed(2) + ' GB' : '?';
+  document.getElementById('dlSize').textContent = tot;
+  document.getElementById('dlStatus').textContent =
+    `${dl} GB / ${tot}  (${percent.toFixed(0)}%)`;
+});
+
+listen('download-complete', () => {
+  const fill = document.getElementById('progressFill');
+  fill.classList.remove('indeterminate');
+  fill.style.width = '100%';
+
+  const status = document.getElementById('dlStatus');
+  status.className = 'download-status done';
+  status.textContent = '✓ Download complete';
+
+  downloadDone = true;
+  startCompileWatch();
+});
+
+listen('download-error', (e) => {
+  const status = document.getElementById('dlStatus');
+  status.className = 'download-status error';
+  status.textContent = '✗ ' + e.payload;
+});
+
+// ── Compile watch ─────────────────────────────────────────────────────────────
+
+function startCompileWatch() {
+  const box  = document.getElementById('compileBox');
+  const text = document.getElementById('compileText');
+  box.classList.add('active');
+  text.textContent = 'Compiling Core ML model… (first run only)';
+
+  // Poll whisper_ready
+  const timer = setInterval(async () => {
+    try {
+      const ready = await invoke('whisper_ready');
+      if (ready) {
+        clearInterval(timer);
+        box.classList.add('done');
+        text.textContent = 'Core ML model ready';
+        compileDone = true;
+        document.getElementById('btnNext').disabled = false;
+      }
+    } catch(e) {}
+  }, 800);
+}
+
+// If model was already downloaded before this run
+async function checkAlreadyDownloaded() {
+  try {
+    const downloaded = await invoke('model_downloaded');
+    console.log('model_downloaded:', downloaded);
+    if (!downloaded) return; // needs downloading, stay on step 0
+
+    // Model already on disk — skip step 0 entirely, go to permissions.
+    // Whisper will finish loading in the background; we don't block on it here.
+    skipToPermissions();
+  } catch(e) {
+    console.error('checkAlreadyDownloaded error:', e);
+  }
+}
+
+function skipToPermissions() {
+  // Hide step 0, jump straight to step 1
+  document.getElementById('step-0').classList.remove('active');
+  currentStep = 1;
+  document.getElementById('step-1').classList.add('active');
+  document.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('active', i === 1));
+  const btn = document.getElementById('btnNext');
+  btn.disabled = false;
+  btn.textContent = 'Continue';
+  startPermPolling();
+  invoke('request_microphone').then(granted => {
+    if (granted) markGranted('mic');
+  }).catch(() => {});
+  resizeToStep(1);
+}
+
+// All event listeners are now registered — signal Rust it's safe to start download
+async function init() {
+  await checkAlreadyDownloaded();
+  // If we didn't skip to permissions, signal Rust to start download if needed
+  if (currentStep === 0) {
+    invoke('frontend_ready').catch(() => {});
+  }
+  resizeToStep(currentStep);
+}
+
+init();
+
+// ── Steps ─────────────────────────────────────────────────────────────────────
+
+async function resizeToStep(stepIndex) {
+  try {
+    const { getCurrentWindow } = window.__TAURI__.window;
+    const win = getCurrentWindow();
+    const step = document.getElementById(`step-${stepIndex}`);
+
+    // Temporarily make visible to measure
+    const wasHidden = !step.classList.contains('active');
+    if (wasHidden) {
+      step.style.visibility = 'hidden';
+      step.style.position = 'relative';
+      step.style.opacity = '1';
+    }
+
+    const header = document.querySelector('.header').offsetHeight;
+    const footer = document.querySelector('.footer').offsetHeight;
+    const stepH  = step.scrollHeight;
+    const total  = header + stepH + footer + 24; // 24px breathing room
+    const height = Math.max(360, Math.min(600, total));
+
+    if (wasHidden) {
+      step.style.visibility = '';
+      step.style.position = '';
+      step.style.opacity = '';
+    }
+
+    const { LogicalSize } = window.__TAURI__.dpi;
+    await win.setSize(new LogicalSize(420, height));
+  } catch(e) {
+    console.warn('resize failed:', e);
+  }
+}
+
+function next() {
+  if (currentStep === 0 && (!downloadDone || !compileDone)) return;
+
+  const cur = document.getElementById(`step-${currentStep}`);
+  cur.classList.add('exit');
+  setTimeout(() => cur.classList.remove('active', 'exit'), 260);
+
+  currentStep++;
+  const nextEl = document.getElementById(`step-${currentStep}`);
+  nextEl.classList.add('active');
+
+  // Update dots
+  document.querySelectorAll('.dot').forEach((d, i) => {
+    d.classList.toggle('active', i === currentStep);
+  });
+
+  // Update button
+  const btn = document.getElementById('btnNext');
+  if (currentStep === 1) {
+    btn.disabled = false;
+    btn.textContent = 'Continue';
+    startPermPolling();
+    // Trigger mic permission prompt immediately on entering this step
+    invoke('request_microphone').then(granted => {
+      if (granted) markGranted('mic');
+      else sessionStorage.removeItem('mic_opened'); // reset so row stays actionable
+    }).catch(() => {});
+  } else if (currentStep === 2) {
+    stopPermPolling();
+    btn.disabled = false;
+    btn.textContent = 'Finish';
+  }
+
+  resizeToStep(currentStep);
+}
+
+document.getElementById('btnNext').addEventListener('click', async () => {
+  if (currentStep === 2) {
+    await invoke('complete_onboarding');
+    try {
+      // Tauri v2 window API
+      const win = window.__TAURI__.window.getCurrentWindow
+        ? window.__TAURI__.window.getCurrentWindow()
+        : new window.__TAURI__.window.WebviewWindow('onboarding');
+      await win.hide();
+    } catch(e) {
+      // Fallback: close via invoke
+      await invoke('close_onboarding').catch(() => {});
+    }
+    return;
+  }
+  next();
+});
+
+// ── Permissions ───────────────────────────────────────────────────────────────
+
+const PREF_URLS = {
+  mic: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone',
+  acc: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility',
+  scr: 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture',
+};
+
+async function openPref(key) {
+  await invoke('open_system_pref', { url: PREF_URLS[key] });
+  sessionStorage.setItem(key + '_opened', '1');
+  const map = { mic: 'btnMic', acc: 'btnAcc', scr: 'btnScr' };
+  const btn = document.getElementById(map[key]);
+  btn.textContent = '✓ Opened';
+  btn.className = 'perm-btn granted';
+  setTimeout(checkPermissions, 1500);
+}
+
+async function checkPermissions() {
+  try {
+    // This calls AXIsProcessTrustedWithOptions(prompt=false) — never triggers a popup
+    const perms = await invoke('check_permissions');
+    if (perms.accessibility) markGranted('acc');
+
+    // Screen recording: no silent API available, just track if user opened settings
+    if (sessionStorage.getItem('scr_opened')) {
+      const btn = document.getElementById('btnScr');
+      if (!btn.classList.contains('granted')) {
+        btn.textContent = '✓ Opened';
+        btn.className = 'perm-btn granted';
+      }
+    }
+
+    // Microphone: no silent API, track if user opened settings
+    if (sessionStorage.getItem('mic_opened')) {
+      const btn = document.getElementById('btnMic');
+      if (!btn.classList.contains('granted')) {
+        btn.textContent = '✓ Opened';
+        btn.className = 'perm-btn granted';
+      }
+    }
+
+  } catch(e) {
+    console.warn('checkPermissions failed:', e);
+  }
+}
+
+function markGranted(key) {
+  const map = { mic: 'btnMic', acc: 'btnAcc', scr: 'btnScr' };
+  const btn = document.getElementById(map[key]);
+  if (btn) {
+    btn.textContent = '✓ Granted';
+    btn.className = 'perm-btn granted';
+  }
+}
+
+// Check on step entry and poll while on permissions step
+let permPollTimer = null;
+function startPermPolling() {
+  checkPermissions();
+  permPollTimer = setInterval(checkPermissions, 2000);
+}
+function stopPermPolling() {
+  if (permPollTimer) { clearInterval(permPollTimer); permPollTimer = null; }
+}
+</script>
+</body>
+</html>

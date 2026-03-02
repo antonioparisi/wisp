@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wisp</title>
+  <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --paper: #f7f4ef;
+      --paper-dark: #ede9e0;
+      --ink: #1a1814;
+      --ink-light: #6b6560;
+      --ink-faint: #b8b2a8;
+      --accent: #2d6a4f;
+      --rule: rgba(26,24,20,0.08);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body {
+      height: 100%;
+      background: var(--paper-dark);
+      font-family: 'Lora', Georgia, serif;
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      background: var(--paper);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .app::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image: repeating-linear-gradient(
+        transparent, transparent 27px,
+        var(--rule) 27px, var(--rule) 28px
+      );
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.4;
+    }
+
+    .header {
+      position: relative;
+      z-index: 10;
+      padding: 14px 20px 12px;
+      border-bottom: 1px solid var(--rule);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--paper);
+      -webkit-app-region: drag;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      -webkit-app-region: no-drag;
+    }
+
+    .wordmark {
+      font-family: 'Lora', serif;
+      font-size: 15px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      color: var(--ink);
+    }
+
+    .wordmark span { color: var(--accent); }
+
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 20px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      background: var(--paper-dark);
+      color: var(--ink-light);
+      transition: all 0.3s ease;
+    }
+
+    .status-pill.recording { background: #e8f5ef; color: var(--accent); }
+    .status-pill.loading { background: #fef9ee; color: #c17f3a; }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--ink-faint);
+      transition: all 0.3s ease;
+    }
+
+    .status-dot.live {
+      background: var(--accent);
+      animation: breathe 2s ease-in-out infinite;
+    }
+
+    .status-dot.loading {
+      background: #c17f3a;
+      animation: breathe 1.5s ease-in-out infinite;
+    }
+
+    @keyframes breathe {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.7); }
+    }
+
+    .toolbar {
+      position: relative;
+      z-index: 10;
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 1px solid var(--rule);
+      background: var(--paper);
+    }
+
+    .btn-record {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 16px;
+      border: none;
+      border-radius: 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      background: var(--ink);
+      color: var(--paper);
+      transition: all 0.2s;
+    }
+
+    .btn-record:hover { background: #2d2a26; }
+    .btn-record:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-record.recording { background: #c0392b; }
+    .btn-record.recording:hover { background: #a93226; }
+
+    .rec-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #e74c3c;
+    }
+
+    .btn-record.recording .rec-dot {
+      background: var(--paper);
+      animation: blink 1s step-end infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0; }
+    }
+
+    .btn-ghost {
+      padding: 7px 12px;
+      border: 1px solid var(--rule);
+      border-radius: 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      background: transparent;
+      color: var(--ink-light);
+      transition: all 0.2s;
+    }
+
+    .btn-ghost:hover { background: var(--paper-dark); color: var(--ink); }
+
+    .toolbar-spacer { flex: 1; }
+
+    .duration {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--ink-faint);
+      display: none;
+    }
+
+    .duration.visible { display: block; }
+
+    .error-banner {
+      display: none;
+      margin: 10px 20px 0;
+      padding: 8px 12px;
+      background: #fdf0ee;
+      border-left: 3px solid #c0392b;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: #c0392b;
+      border-radius: 0 4px 4px 0;
+      position: relative;
+      z-index: 10;
+    }
+
+    .error-banner.visible { display: block; }
+
+    .notepad {
+      flex: 1;
+      overflow-y: auto;
+      position: relative;
+      z-index: 1;
+      padding: 28px 36px 48px;
+      scroll-behavior: smooth;
+    }
+
+    .notepad::-webkit-scrollbar { width: 4px; }
+    .notepad::-webkit-scrollbar-track { background: transparent; }
+    .notepad::-webkit-scrollbar-thumb { background: var(--ink-faint); border-radius: 2px; }
+
+    .empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      gap: 12px;
+      color: var(--ink-faint);
+      text-align: center;
+    }
+
+    .empty-icon { font-size: 28px; opacity: 0.35; }
+
+    .empty p {
+      font-style: italic;
+      font-size: 13px;
+      line-height: 1.6;
+      max-width: 200px;
+    }
+
+    .transcript-body { display: none; }
+    .transcript-body.visible { display: block; }
+
+    .session-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+
+    .session-date {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--ink-faint);
+      white-space: nowrap;
+    }
+
+    .session-line {
+      flex: 1;
+      height: 1px;
+      background: var(--rule);
+    }
+
+    #flowPara {
+      font-family: 'Lora', serif;
+      font-size: 14px;
+      line-height: 1.9;
+      color: var(--ink);
+    }
+
+    .cursor {
+      display: inline-block;
+      width: 2px;
+      height: 13px;
+      background: var(--accent);
+      margin-left: 2px;
+      vertical-align: text-bottom;
+      animation: cursor-blink 1s step-end infinite;
+    }
+
+    @keyframes cursor-blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <div class="header">
+    <div class="header-left">
+      <div class="wordmark">wi<span>s</span>p</div>
+      <div class="status-pill" id="statusPill">
+        <div class="status-dot" id="statusDot"></div>
+        <span id="statusText">loading...</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="error-banner" id="errorBanner"></div>
+
+  <div class="toolbar">
+    <button class="btn-record" id="btnRecord" onclick="toggleRecording()" disabled>
+      <div class="rec-dot"></div>
+      <span id="btnLabel">Record</span>
+    </button>
+    <button class="btn-ghost" onclick="clearAll()">Clear</button>
+    <button class="btn-ghost" id="copyBtn" onclick="copyAll()">Copy</button>
+    <div class="toolbar-spacer"></div>
+    <div class="duration" id="duration">00:00</div>
+  </div>
+
+  <div class="notepad" id="notepad">
+    <div class="empty" id="emptyState">
+      <div class="empty-icon">✦</div>
+      <p>Press record to begin transcribing your meeting</p>
+    </div>
+
+    <div class="transcript-body" id="transcriptBody">
+      <div class="session-header">
+        <div class="session-date" id="sessionDate"></div>
+        <div class="session-line"></div>
+      </div>
+      <div id="transcriptContent"></div>
+    </div>
+  </div>
+
+</div>
+<script>
+  const { invoke } = window.__TAURI__.core;
+  const { listen } = window.__TAURI__.event;
+
+  let isRecording = false;
+  let allTranscripts = [];
+  let durationTimer = null;
+  let durationSeconds = 0;
+
+  const btnRecord         = document.getElementById('btnRecord');
+  const btnLabel          = document.getElementById('btnLabel');
+  const statusPill        = document.getElementById('statusPill');
+  const statusDot         = document.getElementById('statusDot');
+  const statusText        = document.getElementById('statusText');
+  const emptyState        = document.getElementById('emptyState');
+  const transcriptBody    = document.getElementById('transcriptBody');
+  const transcriptContent = document.getElementById('transcriptContent');
+  const sessionDate       = document.getElementById('sessionDate');
+  const durationEl        = document.getElementById('duration');
+  const errorBanner       = document.getElementById('errorBanner');
+  const copyBtn           = document.getElementById('copyBtn');
+  const notepad           = document.getElementById('notepad');
+
+  // Poll until whisper model is ready
+  async function waitForModel() {
+    statusPill.classList.add('loading');
+    statusDot.classList.add('loading');
+    statusText.textContent = 'loading...';
+    btnRecord.disabled = true;
+
+    while (true) {
+      try {
+        const ready = await invoke('whisper_ready');
+        if (ready) break;
+      } catch(e) {}
+      await new Promise(r => setTimeout(r, 500));
+    }
+
+    statusPill.classList.remove('loading');
+    statusDot.classList.remove('loading');
+    statusText.textContent = 'ready';
+    btnRecord.disabled = false;
+  }
+  waitForModel();
+
+  async function toggleRecording() {
+    errorBanner.classList.remove('visible');
+    try {
+      isRecording = !isRecording;
+      await invoke('toggle_meeting_capture');
+
+      if (isRecording) {
+        btnRecord.classList.add('recording');
+        btnLabel.textContent = 'Stop';
+        statusPill.classList.add('recording');
+        statusDot.classList.add('live');
+        statusText.textContent = 'recording';
+
+        durationSeconds = 0;
+        durationEl.classList.add('visible');
+        durationEl.textContent = '00:00';
+        durationTimer = setInterval(() => {
+          durationSeconds++;
+          const m = String(Math.floor(durationSeconds / 60)).padStart(2, '0');
+          const s = String(durationSeconds % 60).padStart(2, '0');
+          durationEl.textContent = `${m}:${s}`;
+        }, 1000);
+
+        emptyState.style.display = 'none';
+        transcriptBody.classList.add('visible');
+        if (allTranscripts.length === 0) {
+          sessionDate.textContent = new Date().toLocaleDateString('en-GB', {
+            weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+          });
+        }
+
+        addCursor();
+      } else {
+        stopRecordingUI();
+      }
+    } catch(e) {
+      errorBanner.textContent = e.toString();
+      errorBanner.classList.add('visible');
+      isRecording = false;
+      stopRecordingUI();
+    }
+  }
+
+  function stopRecordingUI() {
+    btnRecord.classList.remove('recording');
+    btnLabel.textContent = 'Record';
+    statusPill.classList.remove('recording');
+    statusDot.classList.remove('live');
+    statusText.textContent = 'ready';
+    clearInterval(durationTimer);
+    durationEl.classList.remove('visible');
+    removeCursor();
+  }
+
+  function addCursor() {
+    removeCursor();
+    const c = document.createElement('span');
+    c.className = 'cursor';
+    c.id = 'liveCursor';
+    transcriptContent.appendChild(c);
+    notepad.scrollTop = notepad.scrollHeight;
+  }
+
+  function removeCursor() {
+    const c = document.getElementById('liveCursor');
+    if (c) c.remove();
+  }
+
+  function addTranscript(text) {
+    allTranscripts.push(text);
+    removeCursor();
+
+    if (allTranscripts.length === 1) {
+      emptyState.style.display = 'none';
+      transcriptBody.classList.add('visible');
+      sessionDate.textContent = new Date().toLocaleDateString('en-GB', {
+        weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+      });
+    }
+
+    let para = document.getElementById('flowPara');
+    if (!para) {
+      para = document.createElement('p');
+      para.id = 'flowPara';
+      transcriptContent.appendChild(para);
+    }
+
+    const span = document.createElement('span');
+    span.textContent = (para.childNodes.length > 0 ? ' ' : '') + text;
+    para.appendChild(span);
+
+    if (isRecording) addCursor();
+    notepad.scrollTop = notepad.scrollHeight;
+  }
+
+  function clearAll() {
+    allTranscripts = [];
+    transcriptContent.innerHTML = '';
+    transcriptBody.classList.remove('visible');
+    emptyState.style.display = '';
+    removeCursor();
+  }
+
+  function copyAll() {
+    navigator.clipboard.writeText(allTranscripts.join(' '));
+    copyBtn.textContent = 'Copied';
+    setTimeout(() => copyBtn.textContent = 'Copy', 2000);
+  }
+
+  listen('meeting-transcription', (e) => {
+    if (e.payload && e.payload.trim()) addTranscript(e.payload.trim());
+  });
+
+  listen('meeting-result', (e) => {
+    if (e.payload && e.payload.trim()) addTranscript(e.payload.trim());
+  });
+</script>
+</body>
+</html>
