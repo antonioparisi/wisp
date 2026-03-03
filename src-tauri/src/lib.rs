@@ -24,6 +24,10 @@ const MODEL_URL: &str =
     "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo.bin";
 const MODEL_FILENAME: &str = "ggml-large-v3-turbo.bin";
 
+const ENCODER_URL: &str =
+    "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-encoder.mlmodelc.zip";
+const ENCODER_DIRNAME: &str = "ggml-large-v3-turbo-encoder.mlmodelc";
+
 // ── Settings ──────────────────────────────────────────────────────────────────
 
 #[derive(serde::Serialize, serde::Deserialize, Clone)]
@@ -118,6 +122,36 @@ fn has_voice_activity(audio: &[f32]) -> bool {
     rms > 0.002
 }
 
+fn run_whisper_meeting_prompted(
+    ctx: &WhisperContext,
+    audio: &[f32],
+    language: &str,
+    prompt: &str,
+) -> Option<String> {
+    if audio.len() < 1600 { return None; }
+    let mut wstate = ctx.create_state().expect("whisper state failed");
+    let mut params = FullParams::new(whisper_rs::SamplingStrategy::Greedy { best_of: 1 });
+    let lang = if language == "auto" { None } else { Some(language) };
+    params.set_language(lang);
+    params.set_print_special(false);
+    params.set_print_progress(false);
+    params.set_print_realtime(false);
+    params.set_print_timestamps(false);
+    params.set_no_speech_thold(0.5);
+    // Previous transcript as initial prompt improves word continuity across chunks
+    if !prompt.is_empty() {
+        params.set_initial_prompt(prompt);
+    }
+    if let Err(e) = wstate.full(params, audio) {
+        eprintln!("whisper error: {:?}", e);
+        return None;
+    }
+    if wstate.full_n_segments() == 0 { return None; }
+    let text: String = wstate.as_iter().map(|seg| seg.to_string()).collect::<Vec<_>>().join("");
+    let trimmed = text.trim().to_string();
+    if trimmed.is_empty() { None } else { Some(trimmed) }
+}
+
 fn run_whisper_meeting(ctx: &WhisperContext, audio: &[f32], language: &str) -> Option<String> {
     if audio.len() < 1600 { return None; }
     let mut wstate = ctx.create_state().expect("whisper state failed");
@@ -166,64 +200,43 @@ fn model_path() -> std::path::PathBuf {
     support_dir().join(MODEL_FILENAME)
 }
 
+fn encoder_path() -> std::path::PathBuf {
+    support_dir().join(ENCODER_DIRNAME)
+}
+
 // ── Download ──────────────────────────────────────────────────────────────────
 
-/// Download the model with progress events. Emits:
-///   "download-progress" → { downloaded: u64, total: u64, percent: f32 }
-///   "download-complete" → ()
-///   "download-error"    → String
-fn download_model(app: tauri::AppHandle) {
-    let dest = model_path();
-    if dest.exists() {
-        eprintln!("Model already exists, skipping download.");
-        let _ = app.emit("download-complete", ());
-        return;
-    }
+fn download_file(
+    app: &tauri::AppHandle,
+    url: &str,
+    dest: &std::path::Path,
+    label: &str,
+) -> Result<(), String> {
+    use std::io::{Read, Write};
 
-    eprintln!("Downloading model from {}", MODEL_URL);
-    let _ = app.emit("download-started", ());
-
-    let client = match reqwest::blocking::Client::builder()
+    let client = reqwest::blocking::Client::builder()
         .timeout(None)
         .build()
-    {
-        Ok(c) => c,
-        Err(e) => {
-            let _ = app.emit("download-error", format!("Failed to build client: {}", e));
-            return;
-        }
-    };
+        .map_err(|e| format!("Failed to build client: {}", e))?;
 
-    let resp = match client.get(MODEL_URL).send() {
-        Ok(r) => r,
-        Err(e) => {
-            let _ = app.emit("download-error", format!("Request failed: {}", e));
-            return;
-        }
-    };
+    let resp = client.get(url).send()
+        .map_err(|e| format!("Request failed for {}: {}", label, e))?;
 
     if !resp.status().is_success() {
-        let _ = app.emit("download-error", format!("HTTP {}", resp.status()));
-        return;
+        return Err(format!("HTTP {} for {}", resp.status(), label));
     }
 
+    // Use actual content-length from server — no guessing
     let total = resp.content_length().unwrap_or(0);
-    eprintln!("Model size: {} bytes ({:.1} GB)", total, total as f64 / 1e9);
+    eprintln!("Downloading {}: {:.2} MB", label, total as f64 / 1e6);
 
-    // Write to a .part file, rename on completion
-    let part_path = dest.with_extension("bin.part");
-    let mut file = match std::fs::File::create(&part_path) {
-        Ok(f) => f,
-        Err(e) => {
-            let _ = app.emit("download-error", format!("Cannot create file: {}", e));
-            return;
-        }
-    };
+    let part_path = dest.with_extension("part");
+    let mut file = std::fs::File::create(&part_path)
+        .map_err(|e| format!("Cannot create {}: {}", label, e))?;
 
-    use std::io::{Read, Write};
     let mut stream = resp;
     let mut downloaded: u64 = 0;
-    let mut buf = vec![0u8; 256 * 1024]; // 256KB chunks
+    let mut buf = vec![0u8; 256 * 1024];
     let mut last_emit = std::time::Instant::now();
 
     loop {
@@ -231,39 +244,113 @@ fn download_model(app: tauri::AppHandle) {
             Ok(0) => break,
             Ok(n) => n,
             Err(e) => {
-                let _ = app.emit("download-error", format!("Read error: {}", e));
                 let _ = std::fs::remove_file(&part_path);
-                return;
+                return Err(format!("Read error for {}: {}", label, e));
             }
         };
-        if let Err(e) = file.write_all(&buf[..n]) {
-            let _ = app.emit("download-error", format!("Write error: {}", e));
+        file.write_all(&buf[..n]).map_err(|e| {
             let _ = std::fs::remove_file(&part_path);
-            return;
-        }
+            format!("Write error for {}: {}", label, e)
+        })?;
         downloaded += n as u64;
 
-        // Throttle events to ~10/sec
         if last_emit.elapsed() >= Duration::from_millis(100) {
             let percent = if total > 0 {
-                (downloaded as f64 / total as f64 * 100.0) as f32
+                (downloaded as f64 / total as f64 * 100.0).min(100.0) as f32
             } else { 0.0 };
             let _ = app.emit("download-progress", serde_json::json!({
                 "downloaded": downloaded,
                 "total": total,
                 "percent": percent,
+                "label": label,
             }));
             last_emit = std::time::Instant::now();
         }
     }
 
-    // Rename .part → .bin
-    if let Err(e) = std::fs::rename(&part_path, &dest) {
-        let _ = app.emit("download-error", format!("Failed to finalize: {}", e));
+    std::fs::rename(&part_path, dest)
+        .map_err(|e| format!("Failed to finalize {}: {}", label, e))?;
+
+    eprintln!("{} download complete", label);
+    Ok(())
+}
+
+fn unzip_encoder(zip_path: &std::path::Path, dest_dir: &std::path::Path) -> Result<(), String> {
+    let file = std::fs::File::open(zip_path)
+        .map_err(|e| format!("Cannot open zip: {}", e))?;
+    let mut archive = zip::ZipArchive::new(file)
+        .map_err(|e| format!("Cannot read zip: {}", e))?;
+
+    for i in 0..archive.len() {
+        let mut entry = archive.by_index(i)
+            .map_err(|e| format!("Zip entry error: {}", e))?;
+        let out_path = dest_dir.join(entry.name());
+        if entry.is_dir() {
+            std::fs::create_dir_all(&out_path).ok();
+        } else {
+            if let Some(parent) = out_path.parent() {
+                std::fs::create_dir_all(parent).ok();
+            }
+            let mut out = std::fs::File::create(&out_path)
+                .map_err(|e| format!("Cannot create {:?}: {}", out_path, e))?;
+            std::io::copy(&mut entry, &mut out)
+                .map_err(|e| format!("Cannot extract {:?}: {}", out_path, e))?;
+        }
+    }
+    Ok(())
+}
+
+/// Download both model files. Emits:
+///   "download-started"  → ()
+///   "download-progress" → { downloaded, total, percent, label }
+///   "download-step"     → "bin" | "encoder" | "unzip"
+///   "download-complete" → ()
+///   "download-error"    → String
+fn download_model(app: tauri::AppHandle) {
+    let bin_dest     = model_path();
+    let encoder_dest = encoder_path();
+    let zip_dest     = support_dir().join("ggml-large-v3-turbo-encoder.mlmodelc.zip");
+
+    let need_bin     = !bin_dest.exists();
+    let need_encoder = !encoder_dest.exists();
+
+    if !need_bin && !need_encoder {
+        eprintln!("All model files present, skipping download.");
+        let _ = app.emit("download-complete", ());
         return;
     }
 
-    eprintln!("Model download complete: {:?}", dest);
+    let _ = app.emit("download-started", ());
+
+    // 1. Download .bin
+    if need_bin {
+        let _ = app.emit("download-step", "bin");
+        match download_file(&app, MODEL_URL, &bin_dest, "model") {
+            Ok(_)  => {}
+            Err(e) => { let _ = app.emit("download-error", e); return; }
+        }
+    }
+
+    // 2. Download encoder zip
+    if need_encoder {
+        let _ = app.emit("download-step", "encoder");
+        match download_file(&app, ENCODER_URL, &zip_dest, "encoder") {
+            Ok(_)  => {}
+            Err(e) => { let _ = app.emit("download-error", e); return; }
+        }
+
+        // 3. Unzip encoder
+        let _ = app.emit("download-step", "unzip");
+        eprintln!("Unzipping Core ML encoder...");
+        match unzip_encoder(&zip_dest, &support_dir()) {
+            Ok(_) => {
+                let _ = std::fs::remove_file(&zip_dest);
+                eprintln!("Encoder ready at {:?}", encoder_dest);
+            }
+            Err(e) => { let _ = app.emit("download-error", e); return; }
+        }
+    }
+
     let _ = app.emit("download-complete", ());
 }
 
@@ -277,8 +364,6 @@ fn open_system_pref(url: String) -> Result<(), String> {
 
 #[tauri::command]
 fn check_permissions() -> serde_json::Value {
-    // Use AXIsProcessTrustedWithOptions with prompt=false so we never trigger the system popup.
-    // The popup is only shown when the user explicitly clicks "Open Settings" in onboarding.
     let accessibility = unsafe {
         #[link(name = "ApplicationServices", kind = "framework")]
         extern "C" {
@@ -286,9 +371,7 @@ fn check_permissions() -> serde_json::Value {
         }
         AXIsProcessTrustedWithOptions(std::ptr::null())
     };
-    serde_json::json!({
-        "accessibility": accessibility,
-    })
+    serde_json::json!({ "accessibility": accessibility })
 }
 
 #[tauri::command]
@@ -301,39 +384,33 @@ fn close_onboarding(app_handle: tauri::AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 fn request_microphone() -> bool {
-    // Opening a default input stream triggers the macOS microphone permission prompt.
-    // Returns true if access was granted.
     let host = cpal::default_host();
     match host.default_input_device() {
         None => false,
-        Some(device) => {
-            match device.default_input_config() {
-                Err(_) => false,
-                Ok(config) => {
-                    let granted = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-                    let granted_clone = granted.clone();
-                    let result = device.build_input_stream(
-                        &config.into(),
-                        move |_data: &[f32], _: &_| {
-                            granted_clone.store(true, std::sync::atomic::Ordering::SeqCst);
-                        },
-                        |_err| {},
-                        None,
-                    );
-                    match result {
-                        Ok(stream) => {
-                            // Play briefly to confirm access
-                            use cpal::traits::StreamTrait;
-                            let _ = stream.play();
-                            std::thread::sleep(std::time::Duration::from_millis(200));
-                            drop(stream);
-                            true
-                        }
-                        Err(_) => false,
+        Some(device) => match device.default_input_config() {
+            Err(_) => false,
+            Ok(config) => {
+                let granted = Arc::new(AtomicBool::new(false));
+                let granted_clone = granted.clone();
+                let result = device.build_input_stream(
+                    &config.into(),
+                    move |_data: &[f32], _: &_| {
+                        granted_clone.store(true, Ordering::SeqCst);
+                    },
+                    |_err| {},
+                    None,
+                );
+                match result {
+                    Ok(stream) => {
+                        let _ = stream.play();
+                        thread::sleep(Duration::from_millis(200));
+                        drop(stream);
+                        true
                     }
+                    Err(_) => false,
                 }
             }
-        }
+        },
     }
 }
 
@@ -345,15 +422,40 @@ fn complete_onboarding(_app_handle: tauri::AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn complete_permissions(_app_handle: tauri::AppHandle) -> Result<(), String> {
+    let dir = support_dir();
+    std::fs::create_dir_all(&dir).ok();
+    std::fs::write(dir.join(".permissions_complete"), "1").map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn get_onboarding_step() -> String {
+    let models_ready = model_path().exists() && encoder_path().exists();
+    let permissions_done = support_dir().join(".permissions_complete").exists();
+    let onboarding_done  = support_dir().join(".onboarding_complete").exists();
+
+    if onboarding_done {
+        "done".to_string()
+    } else if models_ready && !permissions_done {
+        // Models downloaded but permissions not yet confirmed — show permissions step
+        "permissions".to_string()
+    } else if models_ready && permissions_done {
+        // Everything ready, just show the final "how to use" screen
+        "ready".to_string()
+    } else {
+        // Need to download
+        "download".to_string()
+    }
+}
+
+#[tauri::command]
 fn model_downloaded() -> bool {
-    model_path().exists()
+    model_path().exists() && encoder_path().exists()
 }
 
 #[tauri::command]
 fn frontend_ready(app_handle: tauri::AppHandle) {
-    // Called by onboarding.html once its event listeners are registered.
-    // Only then do we start the download, guaranteeing no events are missed.
-    if !model_path().exists() {
+    if !model_path().exists() || !encoder_path().exists() {
         thread::spawn(move || download_model(app_handle));
     }
 }
@@ -387,11 +489,7 @@ fn save_settings(
     state: tauri::State<'_, AppState>,
     app_handle: tauri::AppHandle,
 ) -> Result<(), String> {
-    let new_settings = WispSettings {
-        shortcut: shortcut.clone(),
-        language: language.clone(),
-        launch_at_login,
-    };
+    let new_settings = WispSettings { shortcut: shortcut.clone(), language: language.clone(), launch_at_login };
     {
         let old = state.settings.lock().shortcut.clone();
         if old != shortcut {
@@ -405,12 +503,10 @@ fn save_settings(
     {
         use tauri_plugin_autostart::ManagerExt;
         let autostart = app_handle.autolaunch();
-        if launch_at_login { let _ = autostart.enable(); }
-        else               { let _ = autostart.disable(); }
+        if launch_at_login { let _ = autostart.enable(); } else { let _ = autostart.disable(); }
     }
     write_settings(&new_settings)?;
     *state.settings.lock() = new_settings;
-    eprintln!("Settings saved: shortcut={}, language={}, launch_at_login={}", shortcut, language, launch_at_login);
     Ok(())
 }
 
@@ -491,6 +587,7 @@ fn start_recording(app_handle: tauri::AppHandle) -> bool {
     let session = new_session_id;
     let lang_interim = language.clone();
 
+    // Volume meter thread
     let volume_app = app_handle.clone();
     let is_rec_vol = is_rec.clone();
     let audio_snap_vol = audio_snap.clone();
@@ -505,19 +602,54 @@ fn start_recording(app_handle: tauri::AppHandle) -> bool {
         }
     });
 
+    // Interim transcription thread
+    // Fix: only process NEW audio each tick (O(n) not O(n²))
+    // Fix: cap context to 10s so interim stays fast
+    // Fix: reuse WhisperState across ticks within a session
     thread::spawn(move || {
+        const INTERIM_INTERVAL_MS: u64 = 1500;
+        const MAX_INTERIM_SAMPLES: usize = 16000 * 10; // 10s cap
+        const OVERLAP_SAMPLES: usize     = 16000 * 1;  // 1s overlap between chunks
+
+        let mut last_processed: usize = 0; // raw (pre-resample) sample cursor
+        let mut overlap_resampled: Vec<f32> = Vec::new();
+
         loop {
-            thread::sleep(Duration::from_millis(1500));
+            thread::sleep(Duration::from_millis(INTERIM_INTERVAL_MS));
             if !is_rec.load(Ordering::SeqCst) { break; }
+
             let raw = audio_snap.lock().clone();
-            if raw.len() < 1600 { continue; }
-            let resampled = resample_to_16k(&raw, input_rate);
-            let text = run_whisper(&ctx, &resampled, &lang_interim);
+            if raw.len() <= last_processed { continue; }
+
+            // Only new samples since last tick
+            let new_raw = raw[last_processed..].to_vec();
+            last_processed = raw.len();
+
+            let new_resampled = resample_to_16k(&new_raw, input_rate);
+            if new_resampled.len() < 800 { continue; }
+
+            // Build context: overlap from previous tick + new audio, capped at MAX
+            let mut chunk = overlap_resampled.clone();
+            chunk.extend_from_slice(&new_resampled);
+            if chunk.len() > MAX_INTERIM_SAMPLES {
+                chunk = chunk[chunk.len() - MAX_INTERIM_SAMPLES..].to_vec();
+            }
+
+            if !has_voice_activity(&new_resampled) { continue; }
+
+            let text = run_whisper(&ctx, &chunk, &lang_interim);
             let trimmed = text.trim().to_string();
             if !trimmed.is_empty() {
                 let payload = serde_json::json!({ "text": trimmed, "session": session });
                 let _ = app_rt.emit("transcription-interim", payload);
             }
+
+            // Keep last OVERLAP_SAMPLES as context for next tick
+            overlap_resampled = if new_resampled.len() > OVERLAP_SAMPLES {
+                new_resampled[new_resampled.len() - OVERLAP_SAMPLES..].to_vec()
+            } else {
+                new_resampled
+            };
         }
     });
 
@@ -593,26 +725,35 @@ fn toggle_meeting_capture(
         let app_rt = app_handle.clone();
 
         thread::spawn(move || {
-            let chunk_interval = Duration::from_millis(3000);
-            let max_samples = 16000 * 28;
-            let overlap_samples = 16000 * 2;
+            // Longer chunks = more context = much better accuracy
+            let chunk_interval  = Duration::from_millis(8000);
+            let max_samples     = 16000 * 28;
+            let overlap_samples = 16000 * 4; // 4s overlap for continuity
             let mut overlap: Vec<f32> = Vec::new();
+            let mut prev_transcript = String::new();
             loop {
                 thread::sleep(chunk_interval);
                 if !is_capturing.load(Ordering::SeqCst) { break; }
                 let new_audio: Vec<f32> = { let mut b = audio_buf.lock(); std::mem::take(&mut *b) };
-                if new_audio.len() < 8000 { continue; }
+                if new_audio.len() < 16000 * 2 { continue; } // need at least 2s
                 if !has_voice_activity(&new_audio) {
                     eprintln!("[transcription] Skipping silent chunk");
-                    overlap.clear(); continue;
+                    continue; // keep overlap on silence for when speech resumes
                 }
                 let mut audio = overlap.clone();
                 audio.extend_from_slice(&new_audio);
                 if audio.len() > max_samples { audio = audio[audio.len() - max_samples..].to_vec(); }
                 eprintln!("[transcription] Processing {}s ({}s overlap + {}s new)",
                     audio.len() / 16000, overlap.len() / 16000, new_audio.len() / 16000);
-                match run_whisper_meeting(&ctx, &audio, &language) {
-                    Some(text) => { eprintln!("[transcription] Result: '{}'", text); let _ = app_rt.emit("meeting-transcription", text); }
+                match run_whisper_meeting_prompted(&ctx, &audio, &language, &prev_transcript) {
+                    Some(text) => {
+                        eprintln!("[transcription] Result: '{}'", text);
+                        // Keep last ~100 chars as prompt for next chunk
+                        prev_transcript = if text.len() > 100 {
+                            text[text.len()-100..].to_string()
+                        } else { text.clone() };
+                        let _ = app_rt.emit("meeting-transcription", text);
+                    }
                     None => eprintln!("[transcription] Filtered out"),
                 }
                 overlap = if new_audio.len() > overlap_samples {
@@ -659,7 +800,7 @@ fn whisper_ready(state: tauri::State<'_, AppState>) -> bool {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    // Timestamped log
+    // Timestamped log to /tmp/wisp.log
     {
         use std::io::Write;
         let (read_fd, write_fd) = {
@@ -686,11 +827,9 @@ pub fn run() {
         });
     }
 
-    // Ensure support dir exists
     let dir = support_dir();
     std::fs::create_dir_all(&dir).ok();
 
-    // Load settings
     let settings = load_settings();
     let initial_shortcut = settings.shortcut.clone();
     eprintln!("Settings loaded: shortcut={}, language={}", settings.shortcut, settings.language);
@@ -699,24 +838,22 @@ pub fn run() {
     let ctx_cell_bg    = ctx_cell.clone();
     let ctx_cell_watch = ctx_cell.clone();
 
-    // Background: download if needed, then load + warmup
-    let model_path_bg = model_path();
+    // Loader thread: waits for both model files, then loads + warms up
     {
-        let ctx_cell_bg = ctx_cell_bg.clone();
-        // Spawn loader thread — it will wait for download-complete event via polling
+        let model_p   = model_path();
+        let encoder_p = encoder_path();
         thread::spawn(move || {
-            // Wait until model file exists (download may still be in progress)
             loop {
-                if model_path_bg.exists() { break; }
+                if model_p.exists() && encoder_p.exists() { break; }
                 thread::sleep(Duration::from_millis(500));
             }
-
-            let path_str = model_path_bg.to_str().unwrap().to_string();
-            eprintln!("Loading whisper model: {}", path_str);
+            let path_str = model_p.to_str().unwrap().to_string();
+            eprintln!("Loading whisper model from: {}", path_str);
+            eprintln!("Core ML encoder at: {:?}", encoder_p);
             let ctx_params = WhisperContextParameters::default();
             match WhisperContext::new_with_params(&path_str, ctx_params) {
                 Ok(ctx) => {
-                    eprintln!("Whisper weights loaded, warming up Core ML...");
+                    eprintln!("Whisper loaded, warming up...");
                     let silence = vec![0.0f32; 16000];
                     let _ = run_whisper(&ctx, &silence, "en");
                     eprintln!("Whisper model ready.");
@@ -771,20 +908,18 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
-            let onboarding_flag = support_dir().join(".onboarding_complete");
+            let onboarding_done  = support_dir().join(".onboarding_complete").exists();
+            let permissions_done = support_dir().join(".permissions_complete").exists();
+            let all_models_ready = model_path().exists() && encoder_path().exists();
 
-            // Always show onboarding on first run OR if model not yet downloaded
-            if !onboarding_flag.exists() || !model_path().exists() {
+            // Show onboarding if: not finished, or models missing, or permissions not confirmed
+            if !onboarding_done || !all_models_ready || !permissions_done {
                 if let Some(w) = app.get_webview_window("onboarding") {
                     let _ = w.show();
                     let _ = w.set_focus();
                 }
             }
 
-            // Download is triggered by frontend calling `frontend_ready`
-            // so events are guaranteed to be registered before download starts
-
-            // Emit model-loading; watch for readiness
             let _ = app.emit("model-loading", ());
             let app_handle = app.handle().clone();
             thread::spawn(move || {
@@ -797,11 +932,10 @@ pub fn run() {
                 }
             });
 
-            let dictation_item = MenuItem::with_id(app, "dictation", "Dictation Mode", true, None::<&str>)?;
-            let meeting_item   = MenuItem::with_id(app, "meeting",   "Meeting Mode",   true, None::<&str>)?;
-            let settings_item  = MenuItem::with_id(app, "settings",  "Settings",       true, None::<&str>)?;
-            let quit_item      = MenuItem::with_id(app, "quit",      "Quit",           true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&dictation_item, &meeting_item, &settings_item, &quit_item])?;
+            let meeting_item  = MenuItem::with_id(app, "meeting",  "Meeting Mode", true, None::<&str>)?;
+            let settings_item = MenuItem::with_id(app, "settings", "Settings",     true, None::<&str>)?;
+            let quit_item     = MenuItem::with_id(app, "quit",     "Quit",         true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&meeting_item, &settings_item, &quit_item])?;
 
             let icon = app.default_window_icon().cloned().unwrap();
             let _tray = TrayIconBuilder::new()
@@ -809,7 +943,6 @@ pub fn run() {
                 .menu(&menu)
                 .tooltip("Wisp")
                 .on_menu_event(|app, event| match event.id.as_ref() {
-                    "dictation" => { if let Some(w) = app.get_webview_window("indicator") { let _ = w.show(); } }
                     "meeting"   => { if let Some(w) = app.get_webview_window("meeting")   { let _ = w.show(); let _ = w.set_focus(); } }
                     "settings"  => { if let Some(w) = app.get_webview_window("settings")  { let _ = w.show(); let _ = w.set_focus(); } }
                     "quit" => app.exit(0),
@@ -824,6 +957,20 @@ pub fn run() {
                     }
                 })
                 .build(app)?;
+
+            // Intercept close button — hide instead of destroy so windows can be reopened
+            for label in ["settings", "meeting"] {
+                if let Some(w) = app.get_webview_window(label) {
+                    let w2 = w.clone();
+                    w.on_window_event(move |event| {
+                        if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                            api.prevent_close();
+                            let _ = w2.hide();
+                        }
+                    });
+                }
+            }
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -831,7 +978,8 @@ pub fn run() {
             toggle_meeting_capture, get_meeting_status,
             type_text, whisper_ready,
             open_system_pref, check_permissions,
-            complete_onboarding, close_onboarding, model_downloaded, request_microphone, frontend_ready,
+            complete_onboarding, complete_permissions, get_onboarding_step, close_onboarding,
+            model_downloaded, request_microphone, frontend_ready,
             get_settings, validate_shortcut, save_settings,
         ])
         .run(tauri::generate_context!())

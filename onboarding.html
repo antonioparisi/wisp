@@ -354,7 +354,7 @@
 
       <div class="download-box">
         <div class="download-label">
-          <span class="download-name">Transcription model</span>
+          <span class="download-name" id="dlName">Transcription model</span>
           <span class="download-size" id="dlSize">—</span>
         </div>
         <div class="progress-track">
@@ -441,7 +441,27 @@ let compileDone  = false;
 // ── Download events ───────────────────────────────────────────────────────────
 
 listen('download-started', () => {
-  document.getElementById('dlStatus').textContent = 'Downloading…';
+  document.getElementById('dlStatus').textContent = 'Connecting…';
+});
+
+listen('download-step', (e) => {
+  const labels = {
+    bin:     'Transcription model',
+    encoder: 'Core ML encoder',
+    unzip:   'Core ML encoder',
+  };
+  const statuses = {
+    bin:     'Downloading model…',
+    encoder: 'Downloading Core ML encoder…',
+    unzip:   'Unpacking Core ML encoder…',
+  };
+  const step = e.payload;
+  if (labels[step])  document.getElementById('dlName').textContent   = labels[step];
+  if (statuses[step]) document.getElementById('dlStatus').textContent = statuses[step];
+  if (step === 'unzip') {
+    // Show indeterminate during unzip (fast, no progress)
+    document.getElementById('progressFill').classList.add('indeterminate');
+  }
 });
 
 listen('download-progress', (e) => {
@@ -450,17 +470,22 @@ listen('download-progress', (e) => {
   fill.classList.remove('indeterminate');
   fill.style.width = percent.toFixed(1) + '%';
 
-  const dl  = (downloaded / 1e9).toFixed(2);
-  const tot = total > 0 ? (total / 1e9).toFixed(2) + ' GB' : '?';
+  // Show MB for small files, GB for large
+  const fmt = (bytes) => bytes >= 1e9
+    ? (bytes / 1e9).toFixed(2) + ' GB'
+    : (bytes / 1e6).toFixed(0) + ' MB';
+
+  const tot = total > 0 ? fmt(total) : '?';
   document.getElementById('dlSize').textContent = tot;
   document.getElementById('dlStatus').textContent =
-    `${dl} GB / ${tot}  (${percent.toFixed(0)}%)`;
+    `${fmt(downloaded)} / ${tot}  (${percent.toFixed(0)}%)`;
 });
 
 listen('download-complete', () => {
   const fill = document.getElementById('progressFill');
   fill.classList.remove('indeterminate');
   fill.style.width = '100%';
+  document.getElementById('dlName').textContent = 'All files ready';
 
   const status = document.getElementById('dlStatus');
   status.className = 'download-status done';
@@ -482,7 +507,7 @@ function startCompileWatch() {
   const box  = document.getElementById('compileBox');
   const text = document.getElementById('compileText');
   box.classList.add('active');
-  text.textContent = 'Compiling Core ML model… (first run only)';
+  text.textContent = 'Loading model into Neural Engine…';
 
   // Poll whisper_ready
   const timer = setInterval(async () => {
@@ -491,7 +516,7 @@ function startCompileWatch() {
       if (ready) {
         clearInterval(timer);
         box.classList.add('done');
-        text.textContent = 'Core ML model ready';
+        text.textContent = '✓ Neural Engine ready';
         compileDone = true;
         document.getElementById('btnNext').disabled = false;
       }
@@ -530,14 +555,47 @@ function skipToPermissions() {
   resizeToStep(1);
 }
 
-// All event listeners are now registered — signal Rust it's safe to start download
 async function init() {
-  await checkAlreadyDownloaded();
-  // If we didn't skip to permissions, signal Rust to start download if needed
-  if (currentStep === 0) {
+  try {
+    const step = await invoke('get_onboarding_step');
+    console.log('onboarding step:', step);
+
+    if (step === 'done') {
+      // Shouldn't normally show, but hide just in case
+      const { getCurrentWindow } = window.__TAURI__.window;
+      getCurrentWindow().hide();
+      return;
+    } else if (step === 'ready') {
+      // Models downloaded + permissions granted — show "how to use" screen
+      skipToReady();
+      return;
+    } else if (step === 'permissions') {
+      // Models ready, just need permissions
+      skipToPermissions();
+      return;
+    } else {
+      // step === 'download' — need to download models
+      await checkAlreadyDownloaded();
+      if (currentStep === 0) {
+        invoke('frontend_ready').catch(() => {});
+      }
+    }
+  } catch(e) {
+    console.error('init error:', e);
     invoke('frontend_ready').catch(() => {});
   }
   resizeToStep(currentStep);
+}
+
+function skipToReady() {
+  document.getElementById(`step-${currentStep}`).classList.remove('active');
+  currentStep = 2;
+  document.getElementById('step-2').classList.add('active');
+  document.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('active', i === 2));
+  const btn = document.getElementById('btnNext');
+  btn.disabled = false;
+  btn.textContent = 'Finish';
+  resizeToStep(2);
 }
 
 init();
@@ -606,6 +664,8 @@ function next() {
     }).catch(() => {});
   } else if (currentStep === 2) {
     stopPermPolling();
+    // Mark permissions as complete so app restarts land on the ready screen
+    invoke('complete_permissions').catch(() => {});
     btn.disabled = false;
     btn.textContent = 'Finish';
   }
