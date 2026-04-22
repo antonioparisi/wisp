@@ -1,4 +1,4 @@
-//! Meeting persistence layer using SQLite.
+//! Meeting persistence layer using `SQLite`.
 
 use rusqlite::{params, Connection, Result};
 use std::path::PathBuf;
@@ -22,13 +22,15 @@ pub(crate) struct MeetingDb {
 }
 
 impl MeetingDb {
-    /// Open (or create) the SQLite database in the app support directory.
+    /// Open (or create) the `SQLite` database in the app support directory.
     pub(crate) fn open(dir: &PathBuf) -> Result<Self> {
         let path = dir.join("meetings.db");
         let conn = Connection::open(&path)?;
-        let db = Self { conn: Mutex::new(conn) };
+        let db = Self {
+            conn: Mutex::new(conn),
+        };
         db.init_schema()?;
-        eprintln!("Meeting DB ready at {:?}", path);
+        eprintln!("Meeting DB ready at {path:?}");
         Ok(db)
     }
 
@@ -115,20 +117,21 @@ impl MeetingDb {
         let conn = self.conn.lock().unwrap();
         let mut stmt = conn.prepare(
             "SELECT id, title, started_at, ended_at, transcript, summary, action_items
-             FROM meetings ORDER BY started_at DESC"
+             FROM meetings ORDER BY started_at DESC",
         )?;
-        let meetings = stmt.query_map([], |row| {
-            Ok(Meeting {
-                id: row.get(0)?,
-                title: row.get(1)?,
-                started_at: row.get(2)?,
-                ended_at: row.get(3)?,
-                transcript: row.get(4)?,
-                summary: row.get(5)?,
-                action_items: row.get(6)?,
-            })
-        })?
-        .collect::<Result<Vec<_>>>()?;
+        let meetings = stmt
+            .query_map([], |row| {
+                Ok(Meeting {
+                    id: row.get(0)?,
+                    title: row.get(1)?,
+                    started_at: row.get(2)?,
+                    ended_at: row.get(3)?,
+                    transcript: row.get(4)?,
+                    summary: row.get(5)?,
+                    action_items: row.get(6)?,
+                })
+            })?
+            .collect::<Result<Vec<_>>>()?;
         Ok(meetings)
     }
 
@@ -137,7 +140,7 @@ impl MeetingDb {
         let conn = self.conn.lock().unwrap();
         let mut stmt = conn.prepare(
             "SELECT id, title, started_at, ended_at, transcript, summary, action_items
-             FROM meetings WHERE id = ?1"
+             FROM meetings WHERE id = ?1",
         )?;
         let mut rows = stmt.query(params![id])?;
         if let Some(row) = rows.next()? {
@@ -157,26 +160,27 @@ impl MeetingDb {
 
     /// Search meeting transcripts and titles.
     pub(crate) fn search_meetings(&self, query: &str) -> Result<Vec<Meeting>> {
-        let pattern = format!("%{}%", query);
+        let pattern = format!("%{query}%");
         let conn = self.conn.lock().unwrap();
         let mut stmt = conn.prepare(
             "SELECT id, title, started_at, ended_at, transcript, summary, action_items
              FROM meetings
              WHERE title LIKE ?1 OR transcript LIKE ?1 OR summary LIKE ?1
-             ORDER BY started_at DESC"
+             ORDER BY started_at DESC",
         )?;
-        let meetings = stmt.query_map(params![pattern], |row| {
-            Ok(Meeting {
-                id: row.get(0)?,
-                title: row.get(1)?,
-                started_at: row.get(2)?,
-                ended_at: row.get(3)?,
-                transcript: row.get(4)?,
-                summary: row.get(5)?,
-                action_items: row.get(6)?,
-            })
-        })?
-        .collect::<Result<Vec<_>>>()?;
+        let meetings = stmt
+            .query_map(params![pattern], |row| {
+                Ok(Meeting {
+                    id: row.get(0)?,
+                    title: row.get(1)?,
+                    started_at: row.get(2)?,
+                    ended_at: row.get(3)?,
+                    transcript: row.get(4)?,
+                    summary: row.get(5)?,
+                    action_items: row.get(6)?,
+                })
+            })?
+            .collect::<Result<Vec<_>>>()?;
         Ok(meetings)
     }
 
@@ -211,12 +215,13 @@ impl MeetingDb {
     pub(crate) fn get_segments(&self, meeting_id: i64) -> Result<Vec<(String, String)>> {
         let conn = self.conn.lock().unwrap();
         let mut stmt = conn.prepare(
-            "SELECT speaker, text FROM meeting_segments WHERE meeting_id = ?1 ORDER BY id"
+            "SELECT speaker, text FROM meeting_segments WHERE meeting_id = ?1 ORDER BY id",
         )?;
-        let rows = stmt.query_map(params![meeting_id], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-        })?
-        .collect::<Result<Vec<_>>>()?;
+        let rows = stmt
+            .query_map(params![meeting_id], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })?
+            .collect::<Result<Vec<_>>>()?;
         Ok(rows)
     }
 }

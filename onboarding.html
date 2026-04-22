@@ -455,7 +455,8 @@
           <div class="step-eyebrow">Step 2 of 3</div>
           <div class="step-title">Grant <span>permissions</span></div>
           <div class="step-body">
-            Wisp needs a few permissions to work. Click each button to open System Settings and enable Wisp.
+            Wisp needs a few permissions to work. Click each button to open System Settings and
+            enable Wisp.
           </div>
 
           <div class="perm-row" id="rowMic">
@@ -473,10 +474,13 @@
               <div class="perm-name">Accessibility</div>
               <div class="perm-desc">To type transcribed text</div>
             </div>
-            <button class="perm-btn" id="btnAcc" onclick="requestAccessibility()">Open Settings</button>
+            <button class="perm-btn" id="btnAcc" onclick="requestAccessibility()">
+              Open Settings
+            </button>
           </div>
           <div class="perm-hint" id="hintAcc">
-            In System Settings, click the <strong>+</strong> button below the list and select <strong>Wisp</strong>.
+            In System Settings, click the <strong>+</strong> button below the list and select
+            <strong>Wisp</strong>.
           </div>
 
           <div class="perm-row" id="rowScr">
@@ -485,13 +489,16 @@
               <div class="perm-name">Screen Recording</div>
               <div class="perm-desc">For meeting audio capture</div>
             </div>
-            <button class="perm-btn" id="btnScr" onclick="requestScreenRecording()">Open Settings</button>
+            <button class="perm-btn" id="btnScr" onclick="requestScreenRecording()">
+              Open Settings
+            </button>
           </div>
           <div class="perm-hint" id="hintScr">
-            In System Settings, find <strong>Wisp</strong> in the list and turn it <strong>on</strong>.
+            In System Settings, find <strong>Wisp</strong> in the list and turn it
+            <strong>on</strong>.
           </div>
 
-          <div class="step-body" style="font-size: 11px; color: var(--ink-faint); margin-top: 8px;">
+          <div class="step-body" style="font-size: 11px; color: var(--ink-faint); margin-top: 8px">
             macOS may ask you to restart Wisp after granting Accessibility or Screen Recording.
           </div>
         </div>
@@ -555,11 +562,11 @@
         const { downloaded, total, percent } = e.payload;
         const fill = document.getElementById('progressFill');
         fill.classList.remove('indeterminate');
-        fill.style.width = percent.toFixed(1) + '%';
+        fill.style.width = `${percent.toFixed(1)}%`;
 
         // Show MB for small files, GB for large
         const fmt = bytes =>
-          bytes >= 1e9 ? (bytes / 1e9).toFixed(2) + ' GB' : (bytes / 1e6).toFixed(0) + ' MB';
+          bytes >= 1e9 ? `${(bytes / 1e9).toFixed(2)} GB` : `${(bytes / 1e6).toFixed(0)} MB`;
 
         const tot = total > 0 ? fmt(total) : '?';
         document.getElementById('dlSize').textContent = tot;
@@ -584,14 +591,14 @@
       listen('download-error', e => {
         const status = document.getElementById('dlStatus');
         status.className = 'download-status error';
-        status.textContent = '✗ ' + e.payload;
+        status.textContent = `✗ ${e.payload}`;
         showRetryButton();
       });
 
       listen('model-load-error', e => {
         const status = document.getElementById('dlStatus');
         status.className = 'download-status error';
-        status.textContent = '✗ Model failed to load: ' + e.payload;
+        status.textContent = `✗ Model failed to load: ${e.payload}`;
         showRetryButton();
         const box = document.getElementById('compileBox');
         box.classList.remove('active');
@@ -833,7 +840,7 @@
 
       async function openPref(key) {
         await invoke('open_system_pref', { url: PREF_URLS[key] });
-        sessionStorage.setItem(key + '_opened', '1');
+        sessionStorage.setItem(`${key}_opened`, '1');
         const map = { mic: 'btnMic', acc: 'btnAcc', scr: 'btnScr' };
         const btn = document.getElementById(map[key]);
         btn.textContent = '✓ Opened';

@@ -41,7 +41,7 @@ impl SummarizerState {
         }
 
         let backend = LlamaBackend::init().ok()?;
-        let _ = llama_cpp_2::send_logs_to_tracing(LogOptions::default().with_logs_enabled(false));
+        let () = llama_cpp_2::send_logs_to_tracing(LogOptions::default().with_logs_enabled(false));
 
         let model_params = pin!(LlamaModelParams::default());
         let model = LlamaModel::load_from_file(&backend, model_path, &model_params).ok()?;
@@ -55,19 +55,18 @@ impl SummarizerState {
     pub(crate) fn generate(&self, transcript: &str) -> Result<(String, String), String> {
         let prompt = build_summary_prompt(transcript);
 
-        let mut ctx_params = LlamaContextParams::default()
-            .with_n_ctx(NonZeroU32::new(4096));
+        let mut ctx_params = LlamaContextParams::default().with_n_ctx(NonZeroU32::new(4096));
         ctx_params = ctx_params.with_n_threads(4);
 
         let mut ctx = self
             .model
             .new_context(&self.backend, ctx_params)
-            .map_err(|e| format!("context error: {:?}", e))?;
+            .map_err(|e| format!("context error: {e:?}"))?;
 
         let tokens_list = self
             .model
             .str_to_token(&prompt, AddBos::Always)
-            .map_err(|e| format!("tokenize error: {:?}", e))?;
+            .map_err(|e| format!("tokenize error: {e:?}"))?;
 
         let n_len = 1024i32; // max output tokens
         let n_cxt = ctx.n_ctx() as i32;
@@ -80,18 +79,17 @@ impl SummarizerState {
         let last_index: i32 = (tokens_list.len() - 1) as i32;
         for (i, token) in (0_i32..).zip(tokens_list.into_iter()) {
             let is_last = i == last_index;
-            batch.add(token, i, &[0], is_last)
-                .map_err(|e| format!("batch error: {:?}", e))?;
+            batch
+                .add(token, i, &[0], is_last)
+                .map_err(|e| format!("batch error: {e:?}"))?;
         }
 
         ctx.decode(&mut batch)
-            .map_err(|e| format!("decode error: {:?}", e))?;
+            .map_err(|e| format!("decode error: {e:?}"))?;
 
         let mut n_cur = batch.n_tokens();
-        let mut sampler = LlamaSampler::chain_simple([
-            LlamaSampler::dist(42),
-            LlamaSampler::greedy(),
-        ]);
+        let mut sampler =
+            LlamaSampler::chain_simple([LlamaSampler::dist(42), LlamaSampler::greedy()]);
 
         let mut decoder = encoding_rs::UTF_8.new_decoder();
         let mut output = String::new();
@@ -107,17 +105,17 @@ impl SummarizerState {
             let piece = self
                 .model
                 .token_to_piece(token, &mut decoder, true, None)
-                .map_err(|e| format!("token to piece: {:?}", e))?;
+                .map_err(|e| format!("token to piece: {e:?}"))?;
             output.push_str(&piece);
 
             batch.clear();
             batch
                 .add(token, n_cur, &[0], true)
-                .map_err(|e| format!("batch error: {:?}", e))?;
+                .map_err(|e| format!("batch error: {e:?}"))?;
 
             n_cur += 1;
             ctx.decode(&mut batch)
-                .map_err(|e| format!("decode error: {:?}", e))?;
+                .map_err(|e| format!("decode error: {e:?}"))?;
         }
 
         parse_summary_output(&output)
@@ -141,14 +139,13 @@ fn build_summary_prompt(transcript: &str) -> String {
          - <item 2>\n\
          \n\
          Transcript:\n\
-         {}\n\
+         {transcript}\n\
          <|eot_id|>\n\
-         <|start_header_id|>assistant<|end_header_id|>\n",
-        transcript
+         <|start_header_id|>assistant<|end_header_id|>\n"
     )
 }
 
-/// Parse the model output into (summary, action_items).
+/// Parse the model output into (summary, `action_items`).
 fn parse_summary_output(output: &str) -> Result<(String, String), String> {
     let lower = output.to_lowercase();
     let summary_start = lower.find("summary:").unwrap_or(0);
@@ -174,9 +171,7 @@ fn parse_summary_output(output: &str) -> Result<(String, String), String> {
 }
 
 /// Download the summary model if not present.
-pub(crate) fn download_summary_model(
-    app: &tauri::AppHandle,
-) -> Result<(), String> {
+pub(crate) fn download_summary_model(app: &tauri::AppHandle) -> Result<(), String> {
     use std::io::{Read, Write};
 
     let dest = crate::support_dir().join(SUMMARY_MODEL_FILENAME);
@@ -192,7 +187,7 @@ pub(crate) fn download_summary_model(
     let resp = client
         .get(SUMMARY_MODEL_URL)
         .send()
-        .map_err(|e| format!("Request failed: {}", e))?;
+        .map_err(|e| format!("Request failed: {e}"))?;
 
     if !resp.status().is_success() {
         return Err(format!("HTTP {} for summary model", resp.status()));
@@ -202,8 +197,8 @@ pub(crate) fn download_summary_model(
     eprintln!("Downloading summary model: {:.2} MB", total as f64 / 1e6);
 
     let part_path = dest.with_extension("part");
-    let mut file = std::fs::File::create(&part_path)
-        .map_err(|e| format!("Cannot create file: {}", e))?;
+    let mut file =
+        std::fs::File::create(&part_path).map_err(|e| format!("Cannot create file: {e}"))?;
 
     let mut stream = resp;
     let mut downloaded: u64 = 0;
@@ -216,12 +211,12 @@ pub(crate) fn download_summary_model(
             Ok(n) => n,
             Err(e) => {
                 let _ = std::fs::remove_file(&part_path);
-                return Err(format!("Read error: {}", e));
+                return Err(format!("Read error: {e}"));
             }
         };
         file.write_all(&buf[..n]).map_err(|e| {
             let _ = std::fs::remove_file(&part_path);
-            format!("Write error: {}", e)
+            format!("Write error: {e}")
         })?;
         downloaded += n as u64;
 
@@ -244,7 +239,7 @@ pub(crate) fn download_summary_model(
     }
 
     std::fs::rename(&part_path, &dest)
-        .map_err(|e| format!("Failed to finalize summary model: {}", e))?;
+        .map_err(|e| format!("Failed to finalize summary model: {e}"))?;
 
     eprintln!("Summary model download complete");
     let _ = app.emit("summary-model-download-complete", ());

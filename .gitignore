@@ -86,3 +86,4 @@ src-tauri/.cache/
 # App runtime data (created after first launch)
 src-tauri/*.db
 src-tauri/*.db-journal
+docs/

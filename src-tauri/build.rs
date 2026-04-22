@@ -25,7 +25,10 @@ fn main() {
         println!("cargo:rustc-link-arg=-Wl,-rpath,/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.5/macosx");
 
         // Link clang runtime to satisfy Objective-C @available checks from Metal backend
-        if let Ok(output) = std::process::Command::new("clang").arg("--print-runtime-dir").output() {
+        if let Ok(output) = std::process::Command::new("clang")
+            .arg("--print-runtime-dir")
+            .output()
+        {
             let dir = String::from_utf8_lossy(&output.stdout).trim().to_string();
             if !dir.is_empty() {
                 println!("cargo:rustc-link-search=native={}", dir);

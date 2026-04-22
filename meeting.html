@@ -106,7 +106,9 @@
         color: var(--ink);
         outline: none;
         width: 220px;
-        transition: width 0.2s, border-color 0.2s;
+        transition:
+          width 0.2s,
+          border-color 0.2s;
       }
       .search-box:focus {
         width: 300px;
@@ -159,8 +161,15 @@
       }
 
       @keyframes breathe {
-        0%, 100% { opacity: 1; transform: scale(1); }
-        50% { opacity: 0.5; transform: scale(0.7); }
+        0%,
+        100% {
+          opacity: 1;
+          transform: scale(1);
+        }
+        50% {
+          opacity: 0.5;
+          transform: scale(0.7);
+        }
       }
 
       .toolbar {
@@ -191,10 +200,19 @@
         transition: all 0.2s;
       }
 
-      .btn-record:hover { background: #2d2a26; }
-      .btn-record:disabled { opacity: 0.4; cursor: not-allowed; }
-      .btn-record.recording { background: #c0392b; }
-      .btn-record.recording:hover { background: #a93226; }
+      .btn-record:hover {
+        background: #2d2a26;
+      }
+      .btn-record:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+      .btn-record.recording {
+        background: #c0392b;
+      }
+      .btn-record.recording:hover {
+        background: #a93226;
+      }
 
       .rec-dot {
         width: 7px;
@@ -209,8 +227,13 @@
       }
 
       @keyframes blink {
-        0%, 100% { opacity: 1; }
-        50% { opacity: 0; }
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0;
+        }
       }
 
       .btn-ghost {
@@ -231,7 +254,9 @@
         color: var(--ink);
       }
 
-      .toolbar-spacer { flex: 1; }
+      .toolbar-spacer {
+        flex: 1;
+      }
 
       .duration {
         font-family: 'JetBrains Mono', monospace;
@@ -239,7 +264,9 @@
         color: var(--ink-faint);
         display: none;
       }
-      .duration.visible { display: block; }
+      .duration.visible {
+        display: block;
+      }
 
       .error-banner {
         display: none;
@@ -254,7 +281,9 @@
         position: relative;
         z-index: 10;
       }
-      .error-banner.visible { display: block; }
+      .error-banner.visible {
+        display: block;
+      }
 
       .notepad {
         flex: 1;
@@ -265,9 +294,16 @@
         scroll-behavior: smooth;
       }
 
-      .notepad::-webkit-scrollbar { width: 4px; }
-      .notepad::-webkit-scrollbar-track { background: transparent; }
-      .notepad::-webkit-scrollbar-thumb { background: var(--ink-faint); border-radius: 2px; }
+      .notepad::-webkit-scrollbar {
+        width: 4px;
+      }
+      .notepad::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      .notepad::-webkit-scrollbar-thumb {
+        background: var(--ink-faint);
+        border-radius: 2px;
+      }
 
       /* ── Meeting List ── */
       .meeting-list {
@@ -336,7 +372,9 @@
         border: none;
         padding: 0;
       }
-      .detail-back:hover { text-decoration: underline; }
+      .detail-back:hover {
+        text-decoration: underline;
+      }
 
       .detail-title {
         font-family: 'Lora', serif;
@@ -419,7 +457,10 @@
         text-align: center;
       }
 
-      .empty-icon { font-size: 28px; opacity: 0.35; }
+      .empty-icon {
+        font-size: 28px;
+        opacity: 0.35;
+      }
       .empty p {
         font-style: italic;
         font-size: 13px;
@@ -438,8 +479,13 @@
       }
 
       @keyframes cursor-blink {
-        0%, 100% { opacity: 1; }
-        50% { opacity: 0; }
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0;
+        }
       }
 
       .summary-progress-wrap {
@@ -488,7 +534,9 @@
         display: flex;
       }
 
-      .hidden { display: none !important; }
+      .hidden {
+        display: none !important;
+      }
     </style>
   </head>
   <body>
@@ -525,7 +573,7 @@
 
         <!-- Live recording view -->
         <div class="hidden" id="liveView">
-          <div class="session-header" style="margin-bottom:28px">
+          <div class="session-header" style="margin-bottom: 28px">
             <div class="session-date" id="sessionDate"></div>
             <div class="session-line"></div>
           </div>
@@ -536,9 +584,16 @@
         <div class="hidden" id="detailView">
           <div class="detail-header">
             <button class="detail-back" onclick="showList()">&#8592; Back</button>
-            <div class="detail-title" id="detailTitle" contenteditable="true" onblur="saveTitle()"></div>
+            <div
+              class="detail-title"
+              id="detailTitle"
+              contenteditable="true"
+              onblur="saveTitle()"
+            ></div>
             <div class="detail-date" id="detailDate"></div>
-            <button class="btn-ghost" id="btnGenerate" onclick="generateSummary()">Generate Summary</button>
+            <button class="btn-ghost" id="btnGenerate" onclick="generateSummary()">
+              Generate Summary
+            </button>
             <div class="summary-progress-wrap" id="summaryProgressWrap">
               <div class="summary-progress-track">
                 <div class="summary-progress-fill" id="summaryProgressFill"></div>
@@ -554,25 +609,71 @@
           <div class="confirm-bar hidden" id="confirmBar">
             <span>Delete this meeting?</span>
             <button class="btn-ghost" onclick="cancelDelete()">Cancel</button>
-            <button class="btn-ghost" style="color:var(--danger)" onclick="doDelete()">Delete</button>
+            <button class="btn-ghost" style="color: var(--danger)" onclick="doDelete()">
+              Delete
+            </button>
           </div>
 
           <div class="detail-section" id="summarySection">
-            <div class="detail-section-label" style="display:flex;justify-content:space-between;align-items:center">
+            <div
+              class="detail-section-label"
+              style="display: flex; justify-content: space-between; align-items: center"
+            >
               <span>Summary</span>
-              <button class="btn-ghost" id="btnEditSummary" onclick="toggleEditSummary()" style="padding:3px 8px;font-size:9px">Edit</button>
+              <button
+                class="btn-ghost"
+                id="btnEditSummary"
+                onclick="toggleEditSummary()"
+                style="padding: 3px 8px; font-size: 9px"
+              >
+                Edit
+              </button>
             </div>
             <div class="detail-summary" id="detailSummary"></div>
-            <textarea class="search-box" id="editSummaryBox" style="display:none;width:100%;min-height:80px;resize:vertical;font-family:'Lora',serif;font-size:14px;line-height:1.8"></textarea>
+            <textarea
+              class="search-box"
+              id="editSummaryBox"
+              style="
+                display: none;
+                width: 100%;
+                min-height: 80px;
+                resize: vertical;
+                font-family: 'Lora', serif;
+                font-size: 14px;
+                line-height: 1.8;
+              "
+            ></textarea>
           </div>
 
           <div class="detail-section" id="actionsSection">
-            <div class="detail-section-label" style="display:flex;justify-content:space-between;align-items:center">
+            <div
+              class="detail-section-label"
+              style="display: flex; justify-content: space-between; align-items: center"
+            >
               <span>Action Items</span>
-              <button class="btn-ghost" id="btnEditActions" onclick="toggleEditActions()" style="padding:3px 8px;font-size:9px">Edit</button>
+              <button
+                class="btn-ghost"
+                id="btnEditActions"
+                onclick="toggleEditActions()"
+                style="padding: 3px 8px; font-size: 9px"
+              >
+                Edit
+              </button>
             </div>
             <ul class="detail-actions" id="detailActions"></ul>
-            <textarea class="search-box" id="editActionsBox" style="display:none;width:100%;min-height:80px;resize:vertical;font-family:'Lora',serif;font-size:14px;line-height:1.8"></textarea>
+            <textarea
+              class="search-box"
+              id="editActionsBox"
+              style="
+                display: none;
+                width: 100%;
+                min-height: 80px;
+                resize: vertical;
+                font-family: 'Lora', serif;
+                font-size: 14px;
+                line-height: 1.8;
+              "
+            ></textarea>
           </div>
 
           <div class="detail-section">
@@ -620,12 +721,16 @@
         statusDot.classList.add('loading');
         btnRecord.disabled = true;
 
-        while (true) {
+        let ready = false;
+        while (!ready) {
           try {
-            const ready = await invoke('whisper_ready');
-            if (ready) break;
-          } catch (e) {}
-          await new Promise(r => setTimeout(r, 500));
+            ready = await invoke('whisper_ready');
+          } catch (e) {
+            // ignore
+          }
+          if (!ready) {
+            await new Promise(r => setTimeout(r, 500));
+          }
         }
 
         statusPill.classList.remove('loading');
@@ -649,9 +754,10 @@
 
       function renderMeetingList() {
         const filtered = searchQuery
-          ? meetings.filter(m =>
-              m.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-              m.transcript.toLowerCase().includes(searchQuery.toLowerCase())
+          ? meetings.filter(
+              m =>
+                m.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                m.transcript.toLowerCase().includes(searchQuery.toLowerCase())
             )
           : meetings;
 
@@ -665,7 +771,9 @@
           return;
         }
 
-        meetingList.innerHTML = filtered.map(m => `
+        meetingList.innerHTML = filtered
+          .map(
+            m => `
           <div class="meeting-item" onclick="showMeeting(${m.id})">
             <div class="meeting-item-title">${escapeHtml(m.title || 'Untitled Meeting')}</div>
             <div class="meeting-item-meta">
@@ -674,7 +782,9 @@
             </div>
             <div class="meeting-item-preview">${escapeHtml(m.transcript || '')}</div>
           </div>
-        `).join('');
+        `
+          )
+          .join('');
       }
 
       async function showMeeting(id) {
@@ -903,9 +1013,13 @@
           editingSummary = false;
           if (currentMeetingId) {
             const m = meetings.find(x => x.id === currentMeetingId);
-            const actions = m ? (m.action_items || '') : '';
+            const actions = m ? m.action_items || '' : '';
             try {
-              await invoke('update_meeting_summary', { id: currentMeetingId, summary: text, actionItems: actions });
+              await invoke('update_meeting_summary', {
+                id: currentMeetingId,
+                summary: text,
+                actionItems: actions,
+              });
               if (m) m.summary = text;
             } catch (e) {
               console.error('saveSummary failed:', e);
@@ -930,16 +1044,22 @@
           const text = editor.value.trim();
           const items = text.split('\n').filter(x => x.trim());
           display.innerHTML = items.map(item => `<li>${escapeHtml(item)}</li>`).join('');
-          if (items.length === 0) display.innerHTML = '<span class="detail-empty">No action items yet.</span>';
+          if (items.length === 0) {
+            display.innerHTML = '<span class="detail-empty">No action items yet.</span>';
+          }
           display.style.display = 'block';
           editor.style.display = 'none';
           btn.textContent = 'Edit';
           editingActions = false;
           if (currentMeetingId) {
             const m = meetings.find(x => x.id === currentMeetingId);
-            const summary = m ? (m.summary || '') : '';
+            const summary = m ? m.summary || '' : '';
             try {
-              await invoke('update_meeting_summary', { id: currentMeetingId, summary, actionItems: text });
+              await invoke('update_meeting_summary', {
+                id: currentMeetingId,
+                summary,
+                actionItems: text,
+              });
               if (m) m.action_items = text;
             } catch (e) {
               console.error('saveActions failed:', e);
@@ -1000,7 +1120,10 @@
             detailView.classList.add('hidden');
             liveView.classList.remove('hidden');
             sessionDate.textContent = new Date().toLocaleDateString('en-GB', {
-              weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+              weekday: 'long',
+              year: 'numeric',
+              month: 'long',
+              day: 'numeric',
             });
             addCursor();
           } else {
@@ -1120,7 +1243,7 @@
         const { percent } = e.payload;
         const fill = document.getElementById('summaryProgressFill');
         const text = document.getElementById('summaryProgressText');
-        if (fill) fill.style.width = percent.toFixed(1) + '%';
+        if (fill) fill.style.width = `${percent.toFixed(1)}%`;
         if (text) text.textContent = `Downloading model… ${percent.toFixed(0)}%`;
       });
 
@@ -1146,7 +1269,12 @@
       function formatDate(iso) {
         if (!iso) return '';
         const d = new Date(iso);
-        return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+        return d.toLocaleDateString('en-GB', {
+          weekday: 'short',
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        });
       }
 
       function formatDuration(start, end) {

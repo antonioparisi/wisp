@@ -182,7 +182,7 @@
 
       let animationId = null;
       let targetLevels = new Array(bars.length).fill(0.2);
-      let currentLevels = new Array(bars.length).fill(0.2);
+      const currentLevels = new Array(bars.length).fill(0.2);
 
       document.body.addEventListener('mousedown', async () => {
         await getCurrentWindow().startDragging();
@@ -191,7 +191,7 @@
       function animateWave() {
         for (let i = 0; i < bars.length; i++) {
           currentLevels[i] += (targetLevels[i] - currentLevels[i]) * 0.35;
-          bars[i].style.height = Math.max(2, currentLevels[i] * 16) + 'px';
+          bars[i].style.height = `${Math.max(2, currentLevels[i] * 16)}px`;
           targetLevels[i] *= 0.85;
         }
         animationId = requestAnimationFrame(animateWave);

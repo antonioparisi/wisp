@@ -92,7 +92,7 @@ impl Default for MeetingAudioCapture {
 
 #[cfg(target_os = "macos")]
 mod platform {
-    use super::*;
+    use super::{Arc, AtomicBool, Mutex, Ordering};
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
     use screencapturekit::prelude::*;
 
@@ -132,7 +132,7 @@ mod platform {
             std::thread::sleep(std::time::Duration::from_millis(500));
             let secs = audio_buffer.lock().len() / 16000;
             if secs != last_secs {
-                eprintln!("[meeting] ~{}s of audio buffered", secs);
+                eprintln!("[meeting] ~{secs}s of audio buffered");
                 last_secs = secs;
             }
         }
@@ -140,7 +140,7 @@ mod platform {
         eprintln!("[meeting] Stopping — dropping streams");
     }
 
-    /// Captures ALL system audio output using a display-based SCKit filter.
+    /// Captures ALL system audio output using a display-based `SCKit` filter.
     fn start_sck_capture(
         is_capturing: Arc<AtomicBool>,
         audio_buffer: Arc<Mutex<Vec<f32>>>,
@@ -222,10 +222,10 @@ mod platform {
                     } else {
                         data.to_vec()
                     };
-                    let resampled = if sample_rate != 16000 {
-                        resample_to_16k(&mono, sample_rate)
-                    } else {
+                    let resampled = if sample_rate == 16000 {
                         mono
+                    } else {
+                        resample_to_16k(&mono, sample_rate)
                     };
                     audio_buffer.lock().extend_from_slice(&resampled);
                     mic_audio_buffer.lock().extend_from_slice(&resampled);
@@ -276,14 +276,18 @@ mod platform {
                 let bytes = buf.data();
                 let floats: &[f32] = unsafe {
                     std::slice::from_raw_parts(
-                        bytes.as_ptr() as *const f32,
+                        bytes.as_ptr().cast::<f32>(),
                         bytes.len() / size_of::<f32>(),
                     )
                 };
                 out.extend_from_slice(floats);
             }
         }
-        if out.is_empty() { None } else { Some(out) }
+        if out.is_empty() {
+            None
+        } else {
+            Some(out)
+        }
     }
 
     fn resample_to_16k(audio: &[f32], src_rate: usize) -> Vec<f32> {

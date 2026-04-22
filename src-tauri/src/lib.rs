@@ -1,7 +1,7 @@
 //! Wisp — Local-first voice dictation and meeting transcription for macOS.
 //!
 //! Core modules:
-//! - `meeting_capture` — System audio capture via ScreenCaptureKit.
+//! - `meeting_capture` — System audio capture via `ScreenCaptureKit`.
 //! - Audio pipeline — cpal microphone capture, resampling, VAD, Whisper inference.
 //! - Tauri commands — Frontend IPC for settings, recording control, and transcripts.
 
@@ -34,7 +34,7 @@
     clippy::too_many_lines,
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
+    clippy::cast_sign_loss
 )]
 
 mod db;
@@ -59,7 +59,6 @@ use tauri::{
 use tauri_plugin_autostart::MacosLauncher;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use whisper_rs::{FullParams, WhisperContext, WhisperContextParameters};
-
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -95,7 +94,10 @@ impl Default for WispSettings {
 }
 
 fn settings_path() -> std::path::PathBuf {
-    dirs::data_local_dir().unwrap().join("Wisp").join("settings.json")
+    dirs::data_local_dir()
+        .unwrap()
+        .join("Wisp")
+        .join("settings.json")
 }
 
 fn load_settings() -> WispSettings {
@@ -119,7 +121,10 @@ fn load_settings() -> WispSettings {
             if let Some(v) = raw.get("language").and_then(|v| v.as_str()) {
                 migrated.language = v.to_string();
             }
-            if let Some(v) = raw.get("launch_at_login").and_then(|v| v.as_bool()) {
+            if let Some(v) = raw
+                .get("launch_at_login")
+                .and_then(serde_json::Value::as_bool)
+            {
                 migrated.launch_at_login = v;
             }
             let _ = write_settings(&migrated);
@@ -193,10 +198,16 @@ fn whisper_threads() -> i32 {
 }
 
 fn run_whisper(ctx: &WhisperContext, audio: &[f32], language: &str) -> String {
-    if audio.len() < 1600 { return String::new(); }
+    if audio.len() < 1600 {
+        return String::new();
+    }
     let mut wstate = ctx.create_state().expect("whisper state failed");
     let mut params = FullParams::new(whisper_rs::SamplingStrategy::Greedy { best_of: 1 });
-    let lang = if language == "auto" { None } else { Some(language) };
+    let lang = if language == "auto" {
+        None
+    } else {
+        Some(language)
+    };
     params.set_language(lang);
     params.set_n_threads(whisper_threads());
     params.set_print_special(false);
@@ -204,32 +215,40 @@ fn run_whisper(ctx: &WhisperContext, audio: &[f32], language: &str) -> String {
     params.set_print_realtime(false);
     params.set_print_timestamps(false);
     if let Err(e) = wstate.full(params, audio) {
-        eprintln!("whisper error: {:?}", e);
+        eprintln!("whisper error: {e:?}");
         return String::new();
     }
-    wstate.as_iter().map(|seg| seg.to_string()).collect::<Vec<_>>().join("")
+    wstate
+        .as_iter()
+        .map(|seg| seg.to_string())
+        .collect::<String>()
 }
 
 fn resample_to_16k(audio: &[f32], src_rate: usize) -> Vec<f32> {
-    if src_rate == 16000 { return audio.to_vec(); }
+    if src_rate == 16000 {
+        return audio.to_vec();
+    }
     let ratio = 16000.0 / src_rate as f64;
     let new_len = (audio.len() as f64 * ratio) as usize;
-    (0..new_len).map(|i| {
-        let src = i as f64 / ratio;
-        let lo = src.floor() as usize;
-        let hi = (lo + 1).min(audio.len() - 1);
-        let t = (src - lo as f64) as f32;
-        audio[lo] * (1.0 - t) + audio[hi] * t
-    }).collect()
+    (0..new_len)
+        .map(|i| {
+            let src = i as f64 / ratio;
+            let lo = src.floor() as usize;
+            let hi = (lo + 1).min(audio.len() - 1);
+            let t = (src - lo as f64) as f32;
+            audio[lo] * (1.0 - t) + audio[hi] * t
+        })
+        .collect()
 }
 
 fn has_voice_activity(audio: &[f32]) -> bool {
-    if audio.is_empty() { return false; }
+    if audio.is_empty() {
+        return false;
+    }
     let rms = (audio.iter().map(|&x| x * x).sum::<f32>() / audio.len() as f32).sqrt();
-    eprintln!("[VAD] RMS: {:.6}", rms);
+    eprintln!("[VAD] RMS: {rms:.6}");
     rms > 0.002
 }
-
 
 fn get_context(
     ctx_cell: &Arc<Mutex<Option<Arc<WhisperContext>>>>,
@@ -239,15 +258,20 @@ fn get_context(
     loop {
         {
             let lock = ctx_cell.lock();
-            if let Some(ref ctx) = *lock { return Some(ctx.clone()); }
+            if let Some(ref ctx) = *lock {
+                return Some(ctx.clone());
+            }
         }
-        if std::time::Instant::now() >= deadline { return None; }
+        if std::time::Instant::now() >= deadline {
+            return None;
+        }
         thread::sleep(Duration::from_millis(200));
     }
 }
 
 fn parse_shortcut(s: &str) -> Result<tauri_plugin_global_shortcut::Shortcut, String> {
-    s.parse().map_err(|e| format!("Invalid shortcut '{}': {}", s, e))
+    s.parse()
+        .map_err(|e| format!("Invalid shortcut '{s}': {e}"))
 }
 
 fn support_dir() -> std::path::PathBuf {
@@ -275,10 +299,12 @@ fn download_file(
     let client = reqwest::blocking::Client::builder()
         .timeout(None)
         .build()
-        .map_err(|e| format!("Failed to build client: {}", e))?;
+        .map_err(|e| format!("Failed to build client: {e}"))?;
 
-    let resp = client.get(url).send()
-        .map_err(|e| format!("Request failed for {}: {}", label, e))?;
+    let resp = client
+        .get(url)
+        .send()
+        .map_err(|e| format!("Request failed for {label}: {e}"))?;
 
     if !resp.status().is_success() {
         return Err(format!("HTTP {} for {}", resp.status(), label));
@@ -289,8 +315,8 @@ fn download_file(
     eprintln!("Downloading {}: {:.2} MB", label, total as f64 / 1e6);
 
     let part_path = dest.with_extension("part");
-    let mut file = std::fs::File::create(&part_path)
-        .map_err(|e| format!("Cannot create {}: {}", label, e))?;
+    let mut file =
+        std::fs::File::create(&part_path).map_err(|e| format!("Cannot create {label}: {e}"))?;
 
     let mut stream = resp;
     let mut downloaded: u64 = 0;
@@ -303,45 +329,48 @@ fn download_file(
             Ok(n) => n,
             Err(e) => {
                 let _ = std::fs::remove_file(&part_path);
-                return Err(format!("Read error for {}: {}", label, e));
+                return Err(format!("Read error for {label}: {e}"));
             }
         };
         file.write_all(&buf[..n]).map_err(|e| {
             let _ = std::fs::remove_file(&part_path);
-            format!("Write error for {}: {}", label, e)
+            format!("Write error for {label}: {e}")
         })?;
         downloaded += n as u64;
 
         if last_emit.elapsed() >= Duration::from_millis(100) {
             let percent = if total > 0 {
                 (downloaded as f64 / total as f64 * 100.0).min(100.0) as f32
-            } else { 0.0 };
-            let _ = app.emit("download-progress", serde_json::json!({
-                "downloaded": downloaded,
-                "total": total,
-                "percent": percent,
-                "label": label,
-            }));
+            } else {
+                0.0
+            };
+            let _ = app.emit(
+                "download-progress",
+                serde_json::json!({
+                    "downloaded": downloaded,
+                    "total": total,
+                    "percent": percent,
+                    "label": label,
+                }),
+            );
             last_emit = std::time::Instant::now();
         }
     }
 
-    std::fs::rename(&part_path, dest)
-        .map_err(|e| format!("Failed to finalize {}: {}", label, e))?;
+    std::fs::rename(&part_path, dest).map_err(|e| format!("Failed to finalize {label}: {e}"))?;
 
-    eprintln!("{} download complete", label);
+    eprintln!("{label} download complete");
     Ok(())
 }
 
 fn unzip_encoder(zip_path: &std::path::Path, dest_dir: &std::path::Path) -> Result<(), String> {
-    let file = std::fs::File::open(zip_path)
-        .map_err(|e| format!("Cannot open zip: {}", e))?;
-    let mut archive = zip::ZipArchive::new(file)
-        .map_err(|e| format!("Cannot read zip: {}", e))?;
+    let file = std::fs::File::open(zip_path).map_err(|e| format!("Cannot open zip: {e}"))?;
+    let mut archive = zip::ZipArchive::new(file).map_err(|e| format!("Cannot read zip: {e}"))?;
 
     for i in 0..archive.len() {
-        let mut entry = archive.by_index(i)
-            .map_err(|e| format!("Zip entry error: {}", e))?;
+        let mut entry = archive
+            .by_index(i)
+            .map_err(|e| format!("Zip entry error: {e}"))?;
         let out_path = dest_dir.join(entry.name());
         if entry.is_dir() {
             std::fs::create_dir_all(&out_path).ok();
@@ -350,9 +379,9 @@ fn unzip_encoder(zip_path: &std::path::Path, dest_dir: &std::path::Path) -> Resu
                 std::fs::create_dir_all(parent).ok();
             }
             let mut out = std::fs::File::create(&out_path)
-                .map_err(|e| format!("Cannot create {:?}: {}", out_path, e))?;
+                .map_err(|e| format!("Cannot create {out_path:?}: {e}"))?;
             std::io::copy(&mut entry, &mut out)
-                .map_err(|e| format!("Cannot extract {:?}: {}", out_path, e))?;
+                .map_err(|e| format!("Cannot extract {out_path:?}: {e}"))?;
         }
     }
     Ok(())
@@ -365,11 +394,11 @@ fn unzip_encoder(zip_path: &std::path::Path, dest_dir: &std::path::Path) -> Resu
 ///   "download-complete" → ()
 ///   "download-error"    → String
 fn download_model(app: tauri::AppHandle) {
-    let bin_dest     = model_path();
+    let bin_dest = model_path();
     let encoder_dest = encoder_path();
-    let zip_dest     = support_dir().join("ggml-large-v3-turbo-encoder.mlmodelc.zip");
+    let zip_dest = support_dir().join("ggml-large-v3-turbo-encoder.mlmodelc.zip");
 
-    let need_bin     = !bin_dest.exists();
+    let need_bin = !bin_dest.exists();
     let need_encoder = !encoder_dest.exists();
 
     if !need_bin && !need_encoder {
@@ -384,8 +413,11 @@ fn download_model(app: tauri::AppHandle) {
     if need_bin {
         let _ = app.emit("download-step", "bin");
         match download_file(&app, MODEL_URL, &bin_dest, "model") {
-            Ok(_)  => {}
-            Err(e) => { let _ = app.emit("download-error", e); return; }
+            Ok(()) => {}
+            Err(e) => {
+                let _ = app.emit("download-error", e);
+                return;
+            }
         }
     }
 
@@ -393,19 +425,25 @@ fn download_model(app: tauri::AppHandle) {
     if need_encoder {
         let _ = app.emit("download-step", "encoder");
         match download_file(&app, ENCODER_URL, &zip_dest, "encoder") {
-            Ok(_)  => {}
-            Err(e) => { let _ = app.emit("download-error", e); return; }
+            Ok(()) => {}
+            Err(e) => {
+                let _ = app.emit("download-error", e);
+                return;
+            }
         }
 
         // 3. Unzip encoder
         let _ = app.emit("download-step", "unzip");
         eprintln!("Unzipping Core ML encoder...");
         match unzip_encoder(&zip_dest, &support_dir()) {
-            Ok(_) => {
+            Ok(()) => {
                 let _ = std::fs::remove_file(&zip_dest);
-                eprintln!("Encoder ready at {:?}", encoder_dest);
+                eprintln!("Encoder ready at {encoder_dest:?}");
             }
-            Err(e) => { let _ = app.emit("download-error", e); return; }
+            Err(e) => {
+                let _ = app.emit("download-error", e);
+                return;
+            }
         }
     }
 
@@ -416,7 +454,10 @@ fn download_model(app: tauri::AppHandle) {
 
 #[tauri::command]
 fn open_system_pref(url: String) -> Result<(), String> {
-    std::process::Command::new("open").arg(&url).spawn().map_err(|e| e.to_string())?;
+    std::process::Command::new("open")
+        .arg(&url)
+        .spawn()
+        .map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -449,9 +490,9 @@ fn request_accessibility_access() -> bool {
         let key = CFString::from_static_string("AXTrustedCheckOptionPrompt");
         let value = CFBoolean::true_value();
         let dict = CFDictionary::from_CFType_pairs(&[(key.as_CFType(), value.as_CFType())]);
-        AXIsProcessTrustedWithOptions(dict.as_concrete_TypeRef() as *const std::ffi::c_void)
+        AXIsProcessTrustedWithOptions(dict.as_concrete_TypeRef().cast::<std::ffi::c_void>())
     };
-    eprintln!("[permissions] request_accessibility_access -> {}", trusted);
+    eprintln!("[permissions] request_accessibility_access -> {trusted}");
     trusted
 }
 
@@ -464,7 +505,7 @@ fn check_screen_recording_internal() -> bool {
         }
         CGPreflightScreenCaptureAccess()
     };
-    eprintln!("[permissions] check_screen_recording_internal -> {}", granted);
+    eprintln!("[permissions] check_screen_recording_internal -> {granted}");
     granted
 }
 
@@ -484,7 +525,7 @@ fn request_screen_recording_access() -> bool {
         }
         CGRequestScreenCaptureAccess()
     };
-    eprintln!("[permissions] request_screen_recording_access -> {}", granted);
+    eprintln!("[permissions] request_screen_recording_access -> {granted}");
     granted
 }
 
@@ -558,7 +599,7 @@ fn complete_permissions(_app_handle: tauri::AppHandle) -> Result<(), String> {
 fn get_onboarding_step() -> String {
     let models_ready = model_path().exists() && encoder_path().exists();
     let permissions_done = support_dir().join(".permissions_complete").exists();
-    let onboarding_done  = support_dir().join(".onboarding_complete").exists();
+    let onboarding_done = support_dir().join(".onboarding_complete").exists();
 
     if onboarding_done {
         "done".to_string()
@@ -598,12 +639,15 @@ fn validate_shortcut(shortcut: String, app_handle: tauri::AppHandle) -> serde_js
         Err(e) => return serde_json::json!({ "ok": false, "error": e }),
     };
     let mgr = app_handle.global_shortcut();
-    if mgr.is_registered(sc.clone()) {
+    if mgr.is_registered(sc) {
         return serde_json::json!({ "ok": true });
     }
-    match mgr.register(sc.clone()) {
-        Ok(_) => { let _ = mgr.unregister(sc); serde_json::json!({ "ok": true }) }
-        Err(e) => serde_json::json!({ "ok": false, "error": format!("{}", e) })
+    match mgr.register(sc) {
+        Ok(()) => {
+            let _ = mgr.unregister(sc);
+            serde_json::json!({ "ok": true })
+        }
+        Err(e) => serde_json::json!({ "ok": false, "error": format!("{}", e) }),
     }
 }
 
@@ -615,21 +659,30 @@ fn save_settings(
     state: tauri::State<'_, AppState>,
     app_handle: tauri::AppHandle,
 ) -> Result<(), String> {
-    let new_settings = WispSettings { version: SETTINGS_VERSION, shortcut: shortcut.clone(), language: language.clone(), launch_at_login };
+    let new_settings = WispSettings {
+        version: SETTINGS_VERSION,
+        shortcut: shortcut.clone(),
+        language: language.clone(),
+        launch_at_login,
+    };
     {
         let old = state.settings.lock().shortcut.clone();
         if old != shortcut {
             let mgr = app_handle.global_shortcut();
             let _ = mgr.unregister(parse_shortcut(&old)?);
             mgr.register(parse_shortcut(&shortcut)?)
-                .map_err(|e| format!("Failed to register shortcut: {}", e))?;
-            eprintln!("Shortcut changed: {} → {}", old, shortcut);
+                .map_err(|e| format!("Failed to register shortcut: {e}"))?;
+            eprintln!("Shortcut changed: {old} → {shortcut}");
         }
     }
     {
         use tauri_plugin_autostart::ManagerExt;
         let autostart = app_handle.autolaunch();
-        if launch_at_login { let _ = autostart.enable(); } else { let _ = autostart.disable(); }
+        if launch_at_login {
+            let _ = autostart.enable();
+        } else {
+            let _ = autostart.disable();
+        }
     }
     write_settings(&new_settings)?;
     *state.settings.lock() = new_settings;
@@ -639,97 +692,114 @@ fn save_settings(
 #[tauri::command]
 fn start_recording(app_handle: tauri::AppHandle) -> bool {
     let state = app_handle.state::<AppState>();
-    if state.is_recording.load(Ordering::SeqCst) { return true; }
+    if state.is_recording.load(Ordering::SeqCst) {
+        return true;
+    }
 
     // ── 1. Start audio capture IMMEDIATELY (pre-roll fix) ─────────────────
     let host = cpal::default_host();
-    let device = match host.default_input_device() {
-        Some(d) => d,
-        None => {
-            eprintln!("ERROR: No input device available!");
-            return false;
-        }
+    let device = if let Some(d) = host.default_input_device() {
+        d
+    } else {
+        eprintln!("ERROR: No input device available!");
+        return false;
     };
     let config = match device.default_input_config() {
         Ok(c) => c,
         Err(e) => {
-            eprintln!("ERROR: Could not get default input config: {}", e);
+            eprintln!("ERROR: Could not get default input config: {e}");
             return false;
         }
     };
 
     let channels = config.channels();
-    let input_rate = u32::from(config.sample_rate()) as usize;
+    let input_rate = config.sample_rate() as usize;
     let audio_ref = state.audio_buffer.clone();
-    let err_fn = |err| eprintln!("stream error: {}", err);
+    let err_fn = |err| eprintln!("stream error: {err}");
 
     const MAX_AUDIO_SAMPLES: usize = 16000 * 60 * 5; // 5 min safety cap
 
     let stream = match config.sample_format() {
-        cpal::SampleFormat::F32 => {
+        cpal::SampleFormat::F32 => device.build_input_stream(
+            &config.into(),
+            move |data: &[f32], _: &_| {
+                let mut buf = audio_ref.lock();
+                if channels == 2 {
+                    for chunk in data.chunks_exact(2) {
+                        buf.push((chunk[0] + chunk[1]) * 0.5);
+                    }
+                } else {
+                    buf.extend_from_slice(data);
+                }
+                if buf.len() > MAX_AUDIO_SAMPLES {
+                    let excess = buf.len() - MAX_AUDIO_SAMPLES;
+                    buf.drain(0..excess);
+                }
+            },
+            err_fn,
+            None,
+        ),
+        cpal::SampleFormat::I16 => {
+            let ar = state.audio_buffer.clone();
             device.build_input_stream(
                 &config.into(),
-                move |data: &[f32], _: &_| {
-                    let mut buf = audio_ref.lock();
-                    if channels == 2 {
-                        for chunk in data.chunks_exact(2) { buf.push((chunk[0] + chunk[1]) * 0.5); }
-                    } else { buf.extend_from_slice(data); }
+                move |data: &[i16], _: &_| {
+                    let mut buf = ar.lock();
+                    for &s in data {
+                        buf.push(f32::from(s) / f32::from(i16::MAX));
+                    }
                     if buf.len() > MAX_AUDIO_SAMPLES {
                         let excess = buf.len() - MAX_AUDIO_SAMPLES;
                         buf.drain(0..excess);
                     }
                 },
-                err_fn, None,
+                err_fn,
+                None,
             )
-        }
-        cpal::SampleFormat::I16 => {
-            let ar = state.audio_buffer.clone();
-            device.build_input_stream(&config.into(),
-                move |data: &[i16], _: &_| {
-                    let mut buf = ar.lock();
-                    for &s in data { buf.push(s as f32 / i16::MAX as f32); }
-                    if buf.len() > MAX_AUDIO_SAMPLES {
-                        let excess = buf.len() - MAX_AUDIO_SAMPLES;
-                        buf.drain(0..excess);
-                    }
-                }, err_fn, None)
         }
         _ => {
             let ar = state.audio_buffer.clone();
-            device.build_input_stream(&config.into(),
+            device.build_input_stream(
+                &config.into(),
                 move |data: &[u16], _: &_| {
                     let mut buf = ar.lock();
-                    for &s in data { buf.push((s as f32 / u16::MAX as f32) * 2.0 - 1.0); }
+                    for &s in data {
+                        buf.push((f32::from(s) / f32::from(u16::MAX)) * 2.0 - 1.0);
+                    }
                     if buf.len() > MAX_AUDIO_SAMPLES {
                         let excess = buf.len() - MAX_AUDIO_SAMPLES;
                         buf.drain(0..excess);
                     }
-                }, err_fn, None)
+                },
+                err_fn,
+                None,
+            )
         }
     };
 
     let stream = match stream {
         Ok(s) => s,
         Err(e) => {
-            eprintln!("ERROR: Failed to build audio stream: {}", e);
+            eprintln!("ERROR: Failed to build audio stream: {e}");
             return false;
         }
     };
 
     if let Err(e) = stream.play() {
-        eprintln!("ERROR: Failed to start audio stream: {}", e);
+        eprintln!("ERROR: Failed to start audio stream: {e}");
         return false;
     }
     *state.stream.lock() = Some(SendStream(stream));
 
     // ── 2. Grab pre-warmed WhisperState (or create fresh fallback) ────────
-    let ctx = match get_context(&state.context, Duration::from_secs(120)) {
-        Some(c) => c,
-        None => {
-            eprintln!("ERROR: Whisper model not ready");
-            if let Some(s) = state.stream.lock().take() { drop(s); }
-            return false;
+    let ctx = if let Some(c) = get_context(&state.context, Duration::from_secs(120)) {
+        c
+    } else {
+        eprintln!("ERROR: Whisper model not ready");
+        if let Some(s) = state.stream.lock().take() {
+            drop(s);
         }
+        return false;
     };
 
     let wstate = {
@@ -740,8 +810,10 @@ fn start_recording(app_handle: tauri::AppHandle) -> bool {
             match ctx.create_state() {
                 Ok(ws) => ws,
                 Err(e) => {
-                    eprintln!("ERROR: Failed to create whisper state: {:?}", e);
-                    if let Some(s) = state.stream.lock().take() { drop(s); }
+                    eprintln!("ERROR: Failed to create whisper state: {e:?}");
+                    if let Some(s) = state.stream.lock().take() {
+                        drop(s);
+                    }
                     return false;
                 }
             }
@@ -771,18 +843,20 @@ fn start_recording(app_handle: tauri::AppHandle) -> bool {
     let volume_app = app_handle.clone();
     let is_rec_vol = is_rec.clone();
     let audio_snap_vol = audio_snap.clone();
-    thread::spawn(move || {
-        loop {
-            thread::sleep(Duration::from_millis(50));
-            if !is_rec_vol.load(Ordering::SeqCst) { break; }
-            let rms = {
-                let buf = audio_snap_vol.lock();
-                if buf.is_empty() { continue; }
-                let window = &buf[buf.len().saturating_sub(1600)..];
-                (window.iter().map(|&x| x * x).sum::<f32>() / window.len() as f32).sqrt()
-            };
-            let _ = volume_app.emit("volume-level", (rms * 25.0_f32).min(1.0));
+    thread::spawn(move || loop {
+        thread::sleep(Duration::from_millis(50));
+        if !is_rec_vol.load(Ordering::SeqCst) {
+            break;
         }
+        let rms = {
+            let buf = audio_snap_vol.lock();
+            if buf.is_empty() {
+                continue;
+            }
+            let window = &buf[buf.len().saturating_sub(1600)..];
+            (window.iter().map(|&x| x * x).sum::<f32>() / window.len() as f32).sqrt()
+        };
+        let _ = volume_app.emit("volume-level", (rms * 25.0_f32).min(1.0));
     });
 
     // Interim transcription thread
@@ -790,21 +864,29 @@ fn start_recording(app_handle: tauri::AppHandle) -> bool {
         const INTERIM_INTERVAL_MS: u64 = 1500;
         const FIRST_TICK_MS: u64 = 300; // zero-delay first tick
         const MAX_INTERIM_SAMPLES: usize = 16000 * 10; // 10s cap
-        const OVERLAP_SAMPLES: usize     = 16000 * 1;  // 1s overlap
+        const OVERLAP_SAMPLES: usize = 16000; // 1s overlap
 
         let mut last_processed: usize = 0;
         let mut overlap_resampled: Vec<f32> = Vec::new();
         let mut is_first_tick = true;
 
         loop {
-            let sleep_ms = if is_first_tick { FIRST_TICK_MS } else { INTERIM_INTERVAL_MS };
+            let sleep_ms = if is_first_tick {
+                FIRST_TICK_MS
+            } else {
+                INTERIM_INTERVAL_MS
+            };
             thread::sleep(Duration::from_millis(sleep_ms));
             is_first_tick = false;
-            if !is_rec.load(Ordering::SeqCst) { break; }
+            if !is_rec.load(Ordering::SeqCst) {
+                break;
+            }
 
             let new_raw = {
                 let buf = audio_snap.lock();
-                if buf.len() <= last_processed { continue; }
+                if buf.len() <= last_processed {
+                    continue;
+                }
                 let slice = &buf[last_processed..];
                 let copied = slice.to_vec();
                 last_processed = buf.len();
@@ -812,7 +894,9 @@ fn start_recording(app_handle: tauri::AppHandle) -> bool {
             };
 
             let new_resampled = resample_to_16k(&new_raw, input_rate);
-            if new_resampled.len() < 800 { continue; }
+            if new_resampled.len() < 800 {
+                continue;
+            }
 
             let mut chunk = overlap_resampled.clone();
             chunk.extend_from_slice(&new_resampled);
@@ -820,10 +904,16 @@ fn start_recording(app_handle: tauri::AppHandle) -> bool {
                 chunk = chunk[chunk.len() - MAX_INTERIM_SAMPLES..].to_vec();
             }
 
-            if !has_voice_activity(&new_resampled) { continue; }
+            if !has_voice_activity(&new_resampled) {
+                continue;
+            }
 
             let mut params = FullParams::new(whisper_rs::SamplingStrategy::Greedy { best_of: 1 });
-            let lang = if lang_interim == "auto" { None } else { Some(lang_interim.as_str()) };
+            let lang = if lang_interim == "auto" {
+                None
+            } else {
+                Some(lang_interim.as_str())
+            };
             params.set_language(lang);
             params.set_n_threads(whisper_threads());
             params.set_print_special(false);
@@ -834,7 +924,10 @@ fn start_recording(app_handle: tauri::AppHandle) -> bool {
             let mut guard = whisper_state_interim.lock();
             if let Some(ref mut wstate) = *guard {
                 if wstate.full(params, &chunk).is_ok() {
-                    let text = wstate.as_iter().map(|seg| seg.to_string()).collect::<Vec<_>>().join("");
+                    let text = wstate
+                        .as_iter()
+                        .map(|seg| seg.to_string())
+                        .collect::<String>();
                     let trimmed = text.trim().to_string();
                     if !trimmed.is_empty() {
                         let payload = serde_json::json!({ "text": trimmed, "session": session });
@@ -857,10 +950,14 @@ fn start_recording(app_handle: tauri::AppHandle) -> bool {
 #[tauri::command]
 fn stop_recording(app_handle: tauri::AppHandle) -> bool {
     let state = app_handle.state::<AppState>();
-    if !state.is_recording.load(Ordering::SeqCst) { return false; }
+    if !state.is_recording.load(Ordering::SeqCst) {
+        return false;
+    }
 
     state.is_recording.store(false, Ordering::SeqCst);
-    if let Some(s) = state.stream.lock().take() { drop(s); }
+    if let Some(s) = state.stream.lock().take() {
+        drop(s);
+    }
 
     let raw = state.audio_buffer.lock().clone();
     let app_final = app_handle.clone();
@@ -874,7 +971,7 @@ fn stop_recording(app_handle: tauri::AppHandle) -> bool {
         let host = cpal::default_host();
         match host.default_input_device() {
             Some(dev) => match dev.default_input_config() {
-                Ok(cfg) => u32::from(cfg.sample_rate()) as usize,
+                Ok(cfg) => cfg.sample_rate() as usize,
                 Err(_) => 48000, // sensible fallback
             },
             None => 48000,
@@ -905,7 +1002,11 @@ fn stop_recording(app_handle: tauri::AppHandle) -> bool {
         drop(guard);
 
         let mut params = FullParams::new(whisper_rs::SamplingStrategy::Greedy { best_of: 1 });
-        let lang = if language == "auto" { None } else { Some(language.as_str()) };
+        let lang = if language == "auto" {
+            None
+        } else {
+            Some(language.as_str())
+        };
         params.set_language(lang);
         params.set_n_threads(whisper_threads());
         params.set_print_special(false);
@@ -914,13 +1015,16 @@ fn stop_recording(app_handle: tauri::AppHandle) -> bool {
         params.set_print_timestamps(false);
 
         if let Err(e) = wstate.full(params, &resampled) {
-            eprintln!("whisper error: {:?}", e);
+            eprintln!("whisper error: {e:?}");
             let _ = app_final.emit("processing-complete", ());
             return;
         }
-        let text = wstate.as_iter().map(|seg| seg.to_string()).collect::<Vec<_>>().join("");
+        let text = wstate
+            .as_iter()
+            .map(|seg| seg.to_string())
+            .collect::<String>();
         let trimmed = text.trim().to_string();
-        eprintln!("Transcription result: '{}'", trimmed);
+        eprintln!("Transcription result: '{trimmed}'");
         if !trimmed.is_empty() {
             type_text_delta(&trimmed, &last_typed_final);
         }
@@ -934,7 +1038,7 @@ fn stop_recording(app_handle: tauri::AppHandle) -> bool {
                     *whisper_state.lock() = Some(ws);
                     eprintln!("Pre-warmed WhisperState for next session.");
                 }
-                Err(e) => eprintln!("Failed to pre-warm state: {:?}", e),
+                Err(e) => eprintln!("Failed to pre-warm state: {e:?}"),
             }
         }
     });
@@ -965,7 +1069,7 @@ fn toggle_meeting_capture(
         // ── Create persistent WhisperState for this meeting session ─────────
         let wstate = match ctx.create_state() {
             Ok(ws) => ws,
-            Err(e) => return Err(format!("Failed to create whisper state: {:?}", e)),
+            Err(e) => return Err(format!("Failed to create whisper state: {e:?}")),
         };
         *state.meeting_whisper_state.lock() = Some(wstate);
         let meeting_wstate = state.meeting_whisper_state.clone();
@@ -978,7 +1082,7 @@ fn toggle_meeting_capture(
                 id
             }
             Err(e) => {
-                eprintln!("[meeting] Failed to create DB entry: {}", e);
+                eprintln!("[meeting] Failed to create DB entry: {e}");
                 0
             }
         };
@@ -986,8 +1090,8 @@ fn toggle_meeting_capture(
         let _active_id = state.active_meeting_id.clone();
 
         thread::spawn(move || {
-            let chunk_interval  = Duration::from_millis(8000);
-            let max_samples     = 16000 * 28;
+            let chunk_interval = Duration::from_millis(8000);
+            let max_samples = 16000 * 28;
             let overlap_samples = 16000 * 4;
             let mut overlap: Vec<f32> = Vec::new();
             let mut prev_transcript = String::new();
@@ -995,9 +1099,16 @@ fn toggle_meeting_capture(
             let mut last_mic_len: usize = 0;
             loop {
                 thread::sleep(chunk_interval);
-                if !is_capturing.load(Ordering::SeqCst) { break; }
-                let new_audio: Vec<f32> = { let mut b = audio_buf.lock(); std::mem::take(&mut *b) };
-                if new_audio.len() < 16000 * 2 { continue; }
+                if !is_capturing.load(Ordering::SeqCst) {
+                    break;
+                }
+                let new_audio: Vec<f32> = {
+                    let mut b = audio_buf.lock();
+                    std::mem::take(&mut *b)
+                };
+                if new_audio.len() < 16000 * 2 {
+                    continue;
+                }
                 if !has_voice_activity(&new_audio) {
                     eprintln!("[transcription] Skipping silent chunk");
                     continue;
@@ -1009,16 +1120,24 @@ fn toggle_meeting_capture(
                     let mic_buf = mic_audio_buf.lock();
                     let sys_new = if sys_buf.len() > last_system_len {
                         &sys_buf[last_system_len..]
-                    } else { &[] };
+                    } else {
+                        &[]
+                    };
                     let mic_new = if mic_buf.len() > last_mic_len {
                         &mic_buf[last_mic_len..]
-                    } else { &[] };
+                    } else {
+                        &[]
+                    };
                     last_system_len = sys_buf.len();
                     last_mic_len = mic_buf.len();
-                    let sys_rms = if sys_new.is_empty() { 0.0 } else {
+                    let sys_rms = if sys_new.is_empty() {
+                        0.0
+                    } else {
                         (sys_new.iter().map(|&x| x * x).sum::<f32>() / sys_new.len() as f32).sqrt()
                     };
-                    let mic_rms = if mic_new.is_empty() { 0.0 } else {
+                    let mic_rms = if mic_new.is_empty() {
+                        0.0
+                    } else {
                         (mic_new.iter().map(|&x| x * x).sum::<f32>() / mic_new.len() as f32).sqrt()
                     };
                     (sys_rms, mic_rms)
@@ -1030,18 +1149,31 @@ fn toggle_meeting_capture(
                 } else {
                     "Mixed"
                 };
-                eprintln!("[diarization] system_rms={:.6} mic_rms={:.6} → {}", system_rms, mic_rms, speaker);
+                eprintln!(
+                    "[diarization] system_rms={system_rms:.6} mic_rms={mic_rms:.6} → {speaker}"
+                );
 
                 let mut audio = overlap.clone();
                 audio.extend_from_slice(&new_audio);
-                if audio.len() > max_samples { audio = audio[audio.len() - max_samples..].to_vec(); }
-                eprintln!("[transcription] Processing {}s ({}s overlap + {}s new)",
-                    audio.len() / 16000, overlap.len() / 16000, new_audio.len() / 16000);
+                if audio.len() > max_samples {
+                    audio = audio[audio.len() - max_samples..].to_vec();
+                }
+                eprintln!(
+                    "[transcription] Processing {}s ({}s overlap + {}s new)",
+                    audio.len() / 16000,
+                    overlap.len() / 16000,
+                    new_audio.len() / 16000
+                );
 
                 let mut guard = meeting_wstate.lock();
                 let result = if let Some(ref mut wstate) = *guard {
-                    let mut params = FullParams::new(whisper_rs::SamplingStrategy::Greedy { best_of: 1 });
-                    let lang = if language == "auto" { None } else { Some(language.as_str()) };
+                    let mut params =
+                        FullParams::new(whisper_rs::SamplingStrategy::Greedy { best_of: 1 });
+                    let lang = if language == "auto" {
+                        None
+                    } else {
+                        Some(language.as_str())
+                    };
                     params.set_language(lang);
                     params.set_n_threads(whisper_threads());
                     params.set_print_special(false);
@@ -1053,41 +1185,57 @@ fn toggle_meeting_capture(
                         params.set_initial_prompt(&prev_transcript);
                     }
                     match wstate.full(params, &audio) {
-                        Ok(_) => {
+                        Ok(()) => {
                             if wstate.full_n_segments() > 0 {
-                                let text: String = wstate.as_iter().map(|seg| seg.to_string()).collect::<Vec<_>>().join("");
+                                let text: String = wstate
+                                    .as_iter()
+                                    .map(|seg| seg.to_string())
+                                    .collect::<String>();
                                 let trimmed = text.trim().to_string();
-                                if !trimmed.is_empty() {
+                                if trimmed.is_empty() {
+                                    None
+                                } else {
                                     Some(trimmed)
-                                } else { None }
-                            } else { None }
+                                }
+                            } else {
+                                None
+                            }
                         }
                         Err(e) => {
-                            eprintln!("whisper error: {:?}", e);
+                            eprintln!("whisper error: {e:?}");
                             None
                         }
                     }
-                } else { None };
+                } else {
+                    None
+                };
                 drop(guard);
 
                 if let Some(text) = result {
-                    eprintln!("[transcription] Result [{}]: '{}'", speaker, text);
+                    eprintln!("[transcription] Result [{speaker}]: '{text}'");
                     prev_transcript = if text.len() > 100 {
-                        text[text.len()-100..].to_string()
-                    } else { text.clone() };
+                        text[text.len() - 100..].to_string()
+                    } else {
+                        text.clone()
+                    };
                     if meeting_id > 0 {
-                        let txt = format!("{} ", text);
+                        let txt = format!("{text} ");
                         let _ = db.lock().append_transcript(meeting_id, &txt);
                         let _ = db.lock().add_segment(meeting_id, speaker, &text);
                     }
-                    let _ = app_rt.emit("meeting-transcription", serde_json::json!({ "text": text, "speaker": speaker }));
+                    let _ = app_rt.emit(
+                        "meeting-transcription",
+                        serde_json::json!({ "text": text, "speaker": speaker }),
+                    );
                 } else {
                     eprintln!("[transcription] Filtered out");
                 }
 
                 overlap = if new_audio.len() > overlap_samples {
                     new_audio[new_audio.len() - overlap_samples..].to_vec()
-                } else { new_audio };
+                } else {
+                    new_audio
+                };
             }
         });
     } else {
@@ -1103,8 +1251,13 @@ fn toggle_meeting_capture(
             // Final transcription using the persistent state
             let mut guard = meeting_wstate.lock();
             let final_text = if let Some(ref mut wstate) = *guard {
-                let mut params = FullParams::new(whisper_rs::SamplingStrategy::Greedy { best_of: 1 });
-                let lang = if language == "auto" { None } else { Some(language.as_str()) };
+                let mut params =
+                    FullParams::new(whisper_rs::SamplingStrategy::Greedy { best_of: 1 });
+                let lang = if language == "auto" {
+                    None
+                } else {
+                    Some(language.as_str())
+                };
                 params.set_language(lang);
                 params.set_n_threads(whisper_threads());
                 params.set_print_special(false);
@@ -1112,19 +1265,23 @@ fn toggle_meeting_capture(
                 params.set_print_realtime(false);
                 params.set_print_timestamps(false);
                 if let Err(e) = wstate.full(params, &audio) {
-                    eprintln!("whisper error: {:?}", e);
+                    eprintln!("whisper error: {e:?}");
                     String::new()
                 } else {
-                    wstate.as_iter().map(|seg| seg.to_string()).collect::<Vec<_>>().join("").trim().to_string()
+                    wstate
+                        .as_iter()
+                        .map(|seg| seg.to_string())
+                        .collect::<String>()
+                        .trim()
+                        .to_string()
                 }
             } else {
                 // Fallback: create fresh state
-                let ctx = match get_context(&ctx_cell, Duration::from_secs(120)) {
-                    Some(c) => c,
-                    None => {
-                        let _ = app_final.emit("meeting-result", "(model not ready)");
-                        return;
-                    }
+                let ctx = if let Some(c) = get_context(&ctx_cell, Duration::from_secs(120)) {
+                    c
+                } else {
+                    let _ = app_final.emit("meeting-result", "(model not ready)");
+                    return;
                 };
                 run_whisper(&ctx, &audio, &language)
             };
@@ -1139,7 +1296,7 @@ fn toggle_meeting_capture(
             if let Some(id) = *active_id.lock() {
                 let ended_at = Utc::now().to_rfc3339();
                 let title = if final_text.len() > 40 {
-                    format!("{}", &final_text[..40])
+                    final_text[..40].to_string()
                 } else {
                     final_text.clone()
                 };
@@ -1167,32 +1324,65 @@ fn get_meeting(state: tauri::State<'_, AppState>, id: i64) -> Result<Option<db::
 }
 
 #[tauri::command]
-fn search_meetings(state: tauri::State<'_, AppState>, query: String) -> Result<Vec<db::Meeting>, String> {
-    state.db.lock().search_meetings(&query).map_err(|e| e.to_string())
+fn search_meetings(
+    state: tauri::State<'_, AppState>,
+    query: String,
+) -> Result<Vec<db::Meeting>, String> {
+    state
+        .db
+        .lock()
+        .search_meetings(&query)
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 fn delete_meeting(state: tauri::State<'_, AppState>, id: i64) -> Result<(), String> {
-    state.db.lock().delete_meeting(id).map_err(|e| e.to_string())
+    state
+        .db
+        .lock()
+        .delete_meeting(id)
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-fn get_meeting_segments(state: tauri::State<'_, AppState>, id: i64) -> Result<Vec<(String, String)>, String> {
+fn get_meeting_segments(
+    state: tauri::State<'_, AppState>,
+    id: i64,
+) -> Result<Vec<(String, String)>, String> {
     state.db.lock().get_segments(id).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-fn update_meeting_title(state: tauri::State<'_, AppState>, id: i64, title: String) -> Result<(), String> {
-    state.db.lock().update_title(id, &title).map_err(|e| e.to_string())
+fn update_meeting_title(
+    state: tauri::State<'_, AppState>,
+    id: i64,
+    title: String,
+) -> Result<(), String> {
+    state
+        .db
+        .lock()
+        .update_title(id, &title)
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-fn update_meeting_summary(state: tauri::State<'_, AppState>, id: i64, summary: String, action_items: String) -> Result<(), String> {
-    state.db.lock().set_summary(id, &summary, &action_items).map_err(|e| e.to_string())
+fn update_meeting_summary(
+    state: tauri::State<'_, AppState>,
+    id: i64,
+    summary: String,
+    action_items: String,
+) -> Result<(), String> {
+    state
+        .db
+        .lock()
+        .set_summary(id, &summary, &action_items)
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-fn type_text(text: String) -> Result<(), String> { type_text_sync(&text) }
+fn type_text(text: String) -> Result<(), String> {
+    type_text_sync(&text)
+}
 
 fn type_text_sync(text: &str) -> Result<(), String> {
     let mut enigo = Enigo::new(&Settings::default()).map_err(|e| e.to_string())?;
@@ -1260,7 +1450,9 @@ fn generate_summary(
     }
 
     let guard = state.summarizer.lock();
-    let summarizer = guard.as_ref().ok_or_else(|| "Summary model not available".to_string())?;
+    let summarizer = guard
+        .as_ref()
+        .ok_or_else(|| "Summary model not available".to_string())?;
 
     let (summary, action_items) = summarizer.generate(&meeting.transcript)?;
 
@@ -1281,7 +1473,9 @@ fn generate_summary(
 #[tauri::command]
 fn get_ai_model_status() -> serde_json::Value {
     let whisper_ready = model_path().exists() && encoder_path().exists();
-    let summary_ready = support_dir().join("Llama-3.2-1B-Instruct-Q4_K_M.gguf").exists();
+    let summary_ready = support_dir()
+        .join("Llama-3.2-1B-Instruct-Q4_K_M.gguf")
+        .exists();
     serde_json::json!({
         "whisper_ready": whisper_ready,
         "summary_ready": summary_ready,
@@ -1307,10 +1501,15 @@ pub fn run() {
         use std::io::Write;
         let (read_fd, write_fd) = {
             let mut fds = [0i32; 2];
-            unsafe { libc::pipe(fds.as_mut_ptr()); }
+            unsafe {
+                libc::pipe(fds.as_mut_ptr());
+            }
             (fds[0], fds[1])
         };
-        unsafe { libc::dup2(write_fd, 2); libc::close(write_fd); }
+        unsafe {
+            libc::dup2(write_fd, 2);
+            libc::close(write_fd);
+        }
         thread::spawn(move || {
             use std::io::{BufRead, BufReader};
             let file = std::fs::File::create("/tmp/wisp.log").unwrap();
@@ -1319,12 +1518,10 @@ pub fn run() {
                 use std::os::unix::io::FromRawFd;
                 std::fs::File::from_raw_fd(read_fd)
             });
-            for line in reader.lines() {
-                if let Ok(line) = line {
-                    let now = chrono::Local::now().format("%H:%M:%S%.3f");
-                    let _ = writeln!(out, "[{}] {}", now, line);
-                    let _ = out.flush();
-                }
+            for line in reader.lines().flatten() {
+                let now = chrono::Local::now().format("%H:%M:%S%.3f");
+                let _ = writeln!(out, "[{now}] {line}");
+                let _ = out.flush();
             }
         });
     }
@@ -1335,17 +1532,20 @@ pub fn run() {
     let db = match MeetingDb::open(&dir) {
         Ok(db) => Arc::new(Mutex::new(db)),
         Err(e) => {
-            eprintln!("FATAL: Failed to open meeting database: {}", e);
+            eprintln!("FATAL: Failed to open meeting database: {e}");
             std::process::exit(1);
         }
     };
 
     let settings = load_settings();
     let initial_shortcut = settings.shortcut.clone();
-    eprintln!("Settings loaded: shortcut={}, language={}", settings.shortcut, settings.language);
+    eprintln!(
+        "Settings loaded: shortcut={}, language={}",
+        settings.shortcut, settings.language
+    );
 
     let ctx_cell: Arc<Mutex<Option<Arc<WhisperContext>>>> = Arc::new(Mutex::new(None));
-    let ctx_cell_bg    = ctx_cell.clone();
+    let ctx_cell_bg = ctx_cell.clone();
     let ctx_cell_watch = ctx_cell.clone();
 
     let prewarmed_state: Arc<Mutex<Option<whisper_rs::WhisperState>>> = Arc::new(Mutex::new(None));
@@ -1358,7 +1558,10 @@ pub fn run() {
         .expect("Invalid shortcut in settings");
 
     tauri::Builder::default()
-        .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
+        .plugin(tauri_plugin_autostart::init(
+            MacosLauncher::LaunchAgent,
+            None,
+        ))
         .manage(AppState {
             context: ctx_cell,
             is_recording: Arc::new(AtomicBool::new(false)),
@@ -1372,22 +1575,26 @@ pub fn run() {
             last_typed_text: Arc::new(Mutex::new(String::new())),
             db,
             active_meeting_id: Arc::new(Mutex::new(None)),
-            summarizer: Arc::new(Mutex::new(summarizer::SummarizerState::load(&support_dir()))),
+            summarizer: Arc::new(Mutex::new(
+                summarizer::SummarizerState::load(&support_dir()),
+            )),
         })
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
-                .with_shortcut(sc).unwrap()
+                .with_shortcut(sc)
+                .unwrap()
                 .with_handler(|app, _shortcut, event| {
                     eprintln!("Shortcut event: {:?} - {:?}", _shortcut, event.state());
                     match event.state() {
                         ShortcutState::Pressed => {
                             let handle = app.clone();
-                            match start_recording(handle) {
-                                true => {
-                                    if let Some(w) = app.get_webview_window("indicator") { let _ = w.show(); }
-                                    let _ = app.emit("recording-started", ());
+                            if start_recording(handle) {
+                                if let Some(w) = app.get_webview_window("indicator") {
+                                    let _ = w.show();
                                 }
-                                false => eprintln!("Failed to start recording"),
+                                let _ = app.emit("recording-started", ());
+                            } else {
+                                eprintln!("Failed to start recording")
                             }
                         }
                         ShortcutState::Released => {
@@ -1404,7 +1611,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
-            let onboarding_done  = support_dir().join(".onboarding_complete").exists();
+            let onboarding_done = support_dir().join(".onboarding_complete").exists();
             let permissions_done = support_dir().join(".permissions_complete").exists();
             let all_models_ready = model_path().exists() && encoder_path().exists();
 
@@ -1418,7 +1625,9 @@ pub fn run() {
                     AXIsProcessTrustedWithOptions(std::ptr::null())
                 };
                 let scr = check_screen_recording_internal();
-                eprintln!("[startup] permission health-check: accessibility={}, screen_recording={}", acc, scr);
+                eprintln!(
+                    "[startup] permission health-check: accessibility={acc}, screen_recording={scr}"
+                );
                 if !acc || !scr {
                     eprintln!("[startup] permissions revoked — clearing .permissions_complete");
                     let _ = std::fs::remove_file(support_dir().join(".permissions_complete"));
@@ -1440,16 +1649,18 @@ pub fn run() {
 
             // Spawn model loader thread with AppHandle for error reporting
             let loader_app = app.handle().clone();
-            let model_p   = model_path();
+            let model_p = model_path();
             let encoder_p = encoder_path();
             thread::spawn(move || {
                 loop {
-                    if model_p.exists() && encoder_p.exists() { break; }
+                    if model_p.exists() && encoder_p.exists() {
+                        break;
+                    }
                     thread::sleep(Duration::from_millis(500));
                 }
                 let path_str = model_p.to_str().unwrap().to_string();
-                eprintln!("Loading whisper model from: {}", path_str);
-                eprintln!("Core ML encoder at: {:?}", encoder_p);
+                eprintln!("Loading whisper model from: {path_str}");
+                eprintln!("Core ML encoder at: {encoder_p:?}");
                 let mut ctx_params = WhisperContextParameters::default();
                 ctx_params.flash_attn = true;
                 match WhisperContext::new_with_params(&path_str, ctx_params) {
@@ -1463,31 +1674,30 @@ pub fn run() {
                                 *prewarmed_state_bg.lock() = Some(ws);
                                 eprintln!("Pre-warmed WhisperState ready.");
                             }
-                            Err(e) => eprintln!("Failed to pre-warm whisper state: {:?}", e),
+                            Err(e) => eprintln!("Failed to pre-warm whisper state: {e:?}"),
                         }
                         *ctx_cell_bg.lock() = Some(Arc::new(ctx));
                     }
                     Err(e) => {
-                        eprintln!("Failed to load whisper model: {:?}", e);
-                        let _ = loader_app.emit("model-load-error", format!("{:?}", e));
+                        eprintln!("Failed to load whisper model: {e:?}");
+                        let _ = loader_app.emit("model-load-error", format!("{e:?}"));
                     }
                 }
             });
 
             let app_handle = app.handle().clone();
-            thread::spawn(move || {
-                loop {
-                    thread::sleep(Duration::from_millis(500));
-                    if ctx_cell_watch.lock().is_some() {
-                        let _ = app_handle.emit("model-ready", ());
-                        break;
-                    }
+            thread::spawn(move || loop {
+                thread::sleep(Duration::from_millis(500));
+                if ctx_cell_watch.lock().is_some() {
+                    let _ = app_handle.emit("model-ready", ());
+                    break;
                 }
             });
 
-            let meeting_item  = MenuItem::with_id(app, "meeting",  "Meeting Mode", true, None::<&str>)?;
-            let settings_item = MenuItem::with_id(app, "settings", "Settings",     true, None::<&str>)?;
-            let quit_item     = MenuItem::with_id(app, "quit",     "Quit",         true, None::<&str>)?;
+            let meeting_item =
+                MenuItem::with_id(app, "meeting", "Meeting Mode", true, None::<&str>)?;
+            let settings_item = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
+            let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&meeting_item, &settings_item, &quit_item])?;
 
             let icon = app.default_window_icon().cloned().unwrap();
@@ -1496,16 +1706,35 @@ pub fn run() {
                 .menu(&menu)
                 .tooltip("Wisp")
                 .on_menu_event(|app, event| match event.id.as_ref() {
-                    "meeting"   => { if let Some(w) = app.get_webview_window("meeting")   { let _ = w.show(); let _ = w.set_focus(); } }
-                    "settings"  => { if let Some(w) = app.get_webview_window("settings")  { let _ = w.show(); let _ = w.set_focus(); } }
+                    "meeting" => {
+                        if let Some(w) = app.get_webview_window("meeting") {
+                            let _ = w.show();
+                            let _ = w.set_focus();
+                        }
+                    }
+                    "settings" => {
+                        if let Some(w) = app.get_webview_window("settings") {
+                            let _ = w.show();
+                            let _ = w.set_focus();
+                        }
+                    }
                     "quit" => app.exit(0),
                     _ => {}
                 })
                 .on_tray_icon_event(|tray, event| {
-                    if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
                         let app = tray.app_handle();
                         if let Some(w) = app.get_webview_window("indicator") {
-                            if w.is_visible().unwrap_or(false) { let _ = w.hide(); } else { let _ = w.show(); }
+                            if w.is_visible().unwrap_or(false) {
+                                let _ = w.hide();
+                            } else {
+                                let _ = w.show();
+                            }
                         }
                     }
                 })
@@ -1527,17 +1756,38 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            start_recording, stop_recording,
-            toggle_meeting_capture, get_meeting_status,
-            list_meetings, get_meeting, search_meetings, delete_meeting,
-            get_meeting_segments, update_meeting_title, update_meeting_summary,
-            type_text, whisper_ready, generate_summary,
-            open_system_pref, check_permissions,
-            request_accessibility_access, check_screen_recording, request_screen_recording_access,
-            complete_onboarding, complete_permissions, get_onboarding_step, close_onboarding,
-            retry_download, model_downloaded, request_microphone, frontend_ready,
-            get_settings, validate_shortcut, save_settings,
-            get_ai_model_status, start_summary_model_download,
+            start_recording,
+            stop_recording,
+            toggle_meeting_capture,
+            get_meeting_status,
+            list_meetings,
+            get_meeting,
+            search_meetings,
+            delete_meeting,
+            get_meeting_segments,
+            update_meeting_title,
+            update_meeting_summary,
+            type_text,
+            whisper_ready,
+            generate_summary,
+            open_system_pref,
+            check_permissions,
+            request_accessibility_access,
+            check_screen_recording,
+            request_screen_recording_access,
+            complete_onboarding,
+            complete_permissions,
+            get_onboarding_step,
+            close_onboarding,
+            retry_download,
+            model_downloaded,
+            request_microphone,
+            frontend_ready,
+            get_settings,
+            validate_shortcut,
+            save_settings,
+            get_ai_model_status,
+            start_summary_model_download,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
