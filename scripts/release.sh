@@ -6,20 +6,29 @@
 #   ./scripts/release.sh minor        # Bump minor version
 #   ./scripts/release.sh major        # Bump major version
 #   ./scripts/release.sh --skip-bump  # Don't bump version, just build & release current tag
+#   ./scripts/release.sh --notarize   # Sign with Developer ID + notarize (no Gatekeeper warning)
 #
 # Prerequisites:
 #   - npm, cargo, rustc installed
 #   - GitHub CLI (gh) installed and authenticated: gh auth login
 #   - Xcode command line tools
+#   - For --notarize: Apple Developer ID certificate + notarytool credentials
 
 set -e
 
-BUMP_TYPE="${1:-patch}"
+BUMP_TYPE="patch"
 SKIP_BUMP=false
+NOTARIZE=false
 
-if [[ "$BUMP_TYPE" == "--skip-bump" ]]; then
-  SKIP_BUMP=true
-fi
+for arg in "$@"; do
+  case "$arg" in
+    --skip-bump) SKIP_BUMP=true ;;
+    --notarize)  NOTARIZE=true ;;
+    major)       BUMP_TYPE="major" ;;
+    minor)       BUMP_TYPE="minor" ;;
+    patch)       BUMP_TYPE="patch" ;;
+  esac
+done
 
 cd "$(dirname "$0")/.."
 
@@ -109,14 +118,28 @@ npm run tauri:build
 APP_PATH="src-tauri/target/release/bundle/macos/Wisp.app"
 DMG_PATH=$(ls src-tauri/target/release/bundle/dmg/*.dmg 2>/dev/null | head -1)
 
-if [[ -d "$APP_PATH" ]]; then
-  green "Signing app..."
-  codesign --force --deep --sign - "$APP_PATH"
-fi
+if [[ "$NOTARIZE" == true ]]; then
+  if [[ -x "./scripts/sign-and-notarize.sh" ]]; then
+    green "Notarizing with Apple Developer ID..."
+    ./scripts/sign-and-notarize.sh
+  else
+    red "Notarization script not found or not executable: ./scripts/sign-and-notarize.sh"
+    exit 1
+  fi
+else
+  if [[ -d "$APP_PATH" ]]; then
+    green "Self-signing app (ad-hoc)..."
+    codesign --force --deep --sign - "$APP_PATH"
+  fi
 
-if [[ -f "$DMG_PATH" ]]; then
-  green "Signing DMG..."
-  codesign --force --sign - "$DMG_PATH"
+  if [[ -f "$DMG_PATH" ]]; then
+    green "Self-signing DMG (ad-hoc)..."
+    codesign --force --sign - "$DMG_PATH"
+  fi
+
+  yellow ""
+  yellow "⚠️  Ad-hoc signed build. Users will see a Gatekeeper warning."
+  yellow "   To distribute without warnings, run: ./scripts/release.sh --notarize"
 fi
 
 # ── Release ───────────────────────────────────────────────────────────────────

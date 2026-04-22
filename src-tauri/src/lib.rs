@@ -601,7 +601,7 @@ fn get_onboarding_step() -> String {
     let permissions_done = support_dir().join(".permissions_complete").exists();
     let onboarding_done = support_dir().join(".onboarding_complete").exists();
 
-    if onboarding_done {
+    if onboarding_done && models_ready && permissions_done {
         "done".to_string()
     } else if models_ready && !permissions_done {
         // Models downloaded but permissions not yet confirmed — show permissions step
