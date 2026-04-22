@@ -9,13 +9,20 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "tauri:dev": "DYLD_LIBRARY_PATH=\"/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.5/macosx:$DYLD_LIBRARY_PATH\" tauri dev",
-    "tauri:build": "DYLD_LIBRARY_PATH=\"/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.5/macosx:$DYLD_LIBRARY_PATH\" tauri build"
+    "tauri:build": "DYLD_LIBRARY_PATH=\"/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.5/macosx:$DYLD_LIBRARY_PATH\" tauri build",
+    "lint": "eslint '*.html' --ext .html",
+    "lint:fix": "eslint '*.html' --ext .html --fix",
+    "format": "prettier --write '*.html'",
+    "format:check": "prettier --check '*.html'"
   },
   "dependencies": {
     "@tauri-apps/api": "^2"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.10.0",
+    "eslint": "^8.57.0",
+    "eslint-plugin-html": "^8.1.2",
+    "prettier": "^3.2.5",
     "vite": "^7.0.4"
   }
 }

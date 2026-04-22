@@ -4,50 +4,74 @@ use std::sync::{
     Arc,
 };
 
-pub struct MeetingAudioCapture {
+/// Captures system audio + mic simultaneously for meeting transcription.
+/// Maintains both a combined buffer (for Whisper) and source-separated
+/// buffers (for heuristic speaker diarization: You vs Participant).
+pub(crate) struct MeetingAudioCapture {
     is_capturing: Arc<AtomicBool>,
     audio_buffer: Arc<Mutex<Vec<f32>>>,
+    system_audio_buffer: Arc<Mutex<Vec<f32>>>,
+    mic_audio_buffer: Arc<Mutex<Vec<f32>>>,
 }
 
 impl MeetingAudioCapture {
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             is_capturing: Arc::new(AtomicBool::new(false)),
             audio_buffer: Arc::new(Mutex::new(Vec::new())),
+            system_audio_buffer: Arc::new(Mutex::new(Vec::new())),
+            mic_audio_buffer: Arc::new(Mutex::new(Vec::new())),
         }
     }
 
-    pub fn is_capturing(&self) -> bool {
+    pub(crate) fn is_capturing(&self) -> bool {
         self.is_capturing.load(Ordering::SeqCst)
     }
 
-    pub fn get_is_capturing(&self) -> Arc<AtomicBool> {
+    pub(crate) fn get_is_capturing(&self) -> Arc<AtomicBool> {
         self.is_capturing.clone()
     }
 
-    pub fn get_audio_buffer(&self) -> Arc<Mutex<Vec<f32>>> {
+    pub(crate) fn get_audio_buffer(&self) -> Arc<Mutex<Vec<f32>>> {
         self.audio_buffer.clone()
     }
 
-    pub fn start_capture(&self) -> Result<(), String> {
+    pub(crate) fn get_system_audio_buffer(&self) -> Arc<Mutex<Vec<f32>>> {
+        self.system_audio_buffer.clone()
+    }
+
+    pub(crate) fn get_mic_audio_buffer(&self) -> Arc<Mutex<Vec<f32>>> {
+        self.mic_audio_buffer.clone()
+    }
+
+    pub(crate) fn start_capture(&self) -> Result<(), String> {
         if self.is_capturing.load(Ordering::SeqCst) {
             return Err("Already capturing".to_string());
         }
 
         self.is_capturing.store(true, Ordering::SeqCst);
         self.audio_buffer.lock().clear();
+        self.system_audio_buffer.lock().clear();
+        self.mic_audio_buffer.lock().clear();
 
         let is_capturing = self.is_capturing.clone();
         let audio_buffer = self.audio_buffer.clone();
+        let system_audio_buffer = self.system_audio_buffer.clone();
+        let mic_audio_buffer = self.mic_audio_buffer.clone();
 
         std::thread::spawn(move || {
-            platform::capture_system_audio(is_capturing, audio_buffer);
+            platform::capture_system_audio(
+                is_capturing,
+                audio_buffer,
+                system_audio_buffer,
+                mic_audio_buffer,
+            );
         });
 
         Ok(())
     }
 
-    pub fn stop_capture(&self) -> Result<Vec<f32>, String> {
+    pub(crate) fn stop_capture(&self) -> Result<Vec<f32>, String> {
         if !self.is_capturing.load(Ordering::SeqCst) {
             return Err("Not capturing".to_string());
         }
@@ -72,21 +96,31 @@ mod platform {
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
     use screencapturekit::prelude::*;
 
-    pub fn capture_system_audio(
+    pub(crate) fn capture_system_audio(
         is_capturing: Arc<AtomicBool>,
         audio_buffer: Arc<Mutex<Vec<f32>>>,
+        system_audio_buffer: Arc<Mutex<Vec<f32>>>,
+        mic_audio_buffer: Arc<Mutex<Vec<f32>>>,
     ) {
         eprintln!("[meeting] Starting dual-stream capture (system audio + mic)");
 
         // Stream 1: System audio via ScreenCaptureKit (remote participants)
-        let _sck = start_sck_capture(is_capturing.clone(), audio_buffer.clone());
+        let _sck = start_sck_capture(
+            is_capturing.clone(),
+            audio_buffer.clone(),
+            system_audio_buffer.clone(),
+        );
         match &_sck {
             Some(_) => eprintln!("[meeting] ScreenCaptureKit stream active"),
             None => eprintln!("[meeting] ScreenCaptureKit failed — mic only"),
         }
 
         // Stream 2: Mic via cpal (your voice)
-        let _mic = start_mic_capture(is_capturing.clone(), audio_buffer.clone());
+        let _mic = start_mic_capture(
+            is_capturing.clone(),
+            audio_buffer.clone(),
+            mic_audio_buffer.clone(),
+        );
         match &_mic {
             Some(_) => eprintln!("[meeting] Mic stream active"),
             None => eprintln!("[meeting] Mic stream failed"),
@@ -107,11 +141,10 @@ mod platform {
     }
 
     /// Captures ALL system audio output using a display-based SCKit filter.
-    /// This captures whatever is playing through the Mac's audio output,
-    /// including Zoom/Teams remote participants — no BlackHole needed.
     fn start_sck_capture(
         is_capturing: Arc<AtomicBool>,
         audio_buffer: Arc<Mutex<Vec<f32>>>,
+        system_audio_buffer: Arc<Mutex<Vec<f32>>>,
     ) -> Option<SCStream> {
         let content = SCShareableContent::get()
             .map_err(|e| eprintln!("[meeting] SCShareableContent failed: {e:?}"))
@@ -140,6 +173,7 @@ mod platform {
         let handler = SystemAudioHandler {
             is_capturing,
             audio_buffer,
+            system_audio_buffer,
         };
 
         let mut stream = SCStream::new(&filter, &config);
@@ -165,6 +199,7 @@ mod platform {
     fn start_mic_capture(
         is_capturing: Arc<AtomicBool>,
         audio_buffer: Arc<Mutex<Vec<f32>>>,
+        mic_audio_buffer: Arc<Mutex<Vec<f32>>>,
     ) -> Option<cpal::Stream> {
         let host = cpal::default_host();
         let device = host.default_input_device()?;
@@ -193,6 +228,7 @@ mod platform {
                         mono
                     };
                     audio_buffer.lock().extend_from_slice(&resampled);
+                    mic_audio_buffer.lock().extend_from_slice(&resampled);
                 },
                 |err| eprintln!("[meeting] Mic error: {err}"),
                 None,
@@ -208,6 +244,7 @@ mod platform {
     struct SystemAudioHandler {
         is_capturing: Arc<AtomicBool>,
         audio_buffer: Arc<Mutex<Vec<f32>>>,
+        system_audio_buffer: Arc<Mutex<Vec<f32>>>,
     }
 
     impl SCStreamOutputTrait for SystemAudioHandler {
@@ -223,12 +260,14 @@ mod platform {
                 return;
             }
             if let Some(samples) = extract_f32_samples(&sample) {
-                // Already 16kHz mono from SCKit config — feed directly to buffer
+                // Already 16kHz mono from SCKit config
                 self.audio_buffer.lock().extend_from_slice(&samples);
+                self.system_audio_buffer.lock().extend_from_slice(&samples);
             }
         }
     }
 
+    #[allow(unsafe_code)]
     fn extract_f32_samples(sample: &CMSampleBuffer) -> Option<Vec<f32>> {
         let abl = sample.audio_buffer_list()?;
         let mut out = Vec::new();
@@ -238,17 +277,13 @@ mod platform {
                 let floats: &[f32] = unsafe {
                     std::slice::from_raw_parts(
                         bytes.as_ptr() as *const f32,
-                        bytes.len() / std::mem::size_of::<f32>(),
+                        bytes.len() / size_of::<f32>(),
                     )
                 };
                 out.extend_from_slice(floats);
             }
         }
-        if out.is_empty() {
-            None
-        } else {
-            Some(out)
-        }
+        if out.is_empty() { None } else { Some(out) }
     }
 
     fn resample_to_16k(audio: &[f32], src_rate: usize) -> Vec<f32> {

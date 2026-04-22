@@ -1,603 +1,875 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>Wisp Settings</title>
-<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<style>
-  :root {
-    --paper:      #f7f4ef;
-    --paper-dark: #ede9e0;
-    --ink:        #1a1814;
-    --ink-light:  #6b6560;
-    --ink-faint:  #b8b2a8;
-    --accent:     #2d6a4f;
-    --rule:       rgba(26,24,20,0.08);
-    --danger:     #c0392b;
-    --success:    #2d6a4f;
-  }
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Wisp Settings</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --paper: #f7f4ef;
+        --paper-dark: #ede9e0;
+        --ink: #1a1814;
+        --ink-light: #6b6560;
+        --ink-faint: #b8b2a8;
+        --accent: #2d6a4f;
+        --rule: rgba(26, 24, 20, 0.08);
+        --danger: #c0392b;
+        --success: #2d6a4f;
+      }
 
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
 
-  html, body {
-    width: 100%; height: 100%;
-    background: var(--paper-dark);
-    font-family: 'Lora', Georgia, serif;
-    color: var(--ink);
-    -webkit-font-smoothing: antialiased;
-    user-select: none;
-    overflow: hidden;
-  }
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        background: var(--paper-dark);
+        font-family: 'Lora', Georgia, serif;
+        color: var(--ink);
+        -webkit-font-smoothing: antialiased;
+        user-select: none;
+        overflow: hidden;
+      }
 
-  .app {
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    background: var(--paper);
-    position: relative;
-    overflow: hidden;
-  }
+      .app {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        background: var(--paper);
+        position: relative;
+        overflow: hidden;
+      }
 
-  .app::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background-image: repeating-linear-gradient(
-      transparent, transparent 27px,
-      var(--rule) 27px, var(--rule) 28px
-    );
-    pointer-events: none;
-    z-index: 0;
-    opacity: 0.4;
-  }
+      .app::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background-image: repeating-linear-gradient(
+          transparent,
+          transparent 27px,
+          var(--rule) 27px,
+          var(--rule) 28px
+        );
+        pointer-events: none;
+        z-index: 0;
+        opacity: 0.4;
+      }
 
-  .header {
-    position: relative;
-    z-index: 10;
-    padding: 14px 20px 12px;
-    border-bottom: 1px solid var(--rule);
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    background: var(--paper);
-    -webkit-app-region: drag;
-    flex-shrink: 0;
-  }
+      .header {
+        position: relative;
+        z-index: 10;
+        padding: 14px 20px 12px;
+        border-bottom: 1px solid var(--rule);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: var(--paper);
+        -webkit-app-region: drag;
+        flex-shrink: 0;
+      }
 
-  .wordmark {
-    font-family: 'Lora', serif;
-    font-size: 15px;
-    font-weight: 500;
-    letter-spacing: 0.02em;
-    color: var(--ink);
-  }
-  .wordmark span { color: var(--accent); }
+      .wordmark {
+        font-family: 'Lora', serif;
+        font-size: 15px;
+        font-weight: 500;
+        letter-spacing: 0.02em;
+        color: var(--ink);
+      }
+      .wordmark span {
+        color: var(--accent);
+      }
 
-  .header-sub {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 10px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--ink-faint);
-  }
+      .header-sub {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 10px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--ink-faint);
+      }
 
-  .content {
-    flex: 1;
-    position: relative;
-    z-index: 1;
-    padding: 16px 20px 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    min-height: 0;
-    overflow-y: auto;
-  }
+      .content {
+        flex: 1;
+        position: relative;
+        z-index: 1;
+        padding: 16px 20px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        min-height: 0;
+        overflow-y: auto;
+      }
 
-  .content::-webkit-scrollbar { width: 4px; }
-  .content::-webkit-scrollbar-track { background: transparent; }
-  .content::-webkit-scrollbar-thumb { background: var(--ink-faint); border-radius: 2px; }
+      .content::-webkit-scrollbar {
+        width: 4px;
+      }
+      .content::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      .content::-webkit-scrollbar-thumb {
+        background: var(--ink-faint);
+        border-radius: 2px;
+      }
 
-  .section-label {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 9px;
-    text-transform: uppercase;
-    letter-spacing: 0.12em;
-    color: var(--ink-faint);
-    margin-top: 12px;
-    margin-bottom: 4px;
-  }
-  .section-label:first-child { margin-top: 0; }
+      .section-label {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 9px;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        color: var(--ink-faint);
+        margin-top: 12px;
+        margin-bottom: 4px;
+      }
+      .section-label:first-child {
+        margin-top: 0;
+      }
 
-  .row {
-    background: rgba(255,255,255,0.6);
-    border: 1px solid var(--rule);
-    border-radius: 8px;
-    padding: 10px 14px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    transition: background 0.15s;
-  }
-  .row:hover { background: rgba(255,255,255,0.9); }
+      .row {
+        background: rgba(255, 255, 255, 0.6);
+        border: 1px solid var(--rule);
+        border-radius: 8px;
+        padding: 10px 14px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        transition: background 0.15s;
+      }
+      .row:hover {
+        background: rgba(255, 255, 255, 0.9);
+      }
 
-  .row-label {
-    flex: 1;
-    font-family: 'Lora', serif;
-    font-size: 13px;
-    color: var(--ink);
-  }
-  .row-label small {
-    display: block;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 10px;
-    color: var(--ink-faint);
-    margin-top: 2px;
-    font-style: normal;
-  }
+      .row-label {
+        flex: 1;
+        font-family: 'Lora', serif;
+        font-size: 13px;
+        color: var(--ink);
+      }
+      .row-label small {
+        display: block;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 10px;
+        color: var(--ink-faint);
+        margin-top: 2px;
+        font-style: normal;
+      }
 
-  /* Shortcut recorder */
-  .shortcut-recorder {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
+      /* Shortcut recorder */
+      .shortcut-recorder {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
 
-  .shortcut-display {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    padding: 5px 10px;
-    background: var(--paper-dark);
-    border: 1px solid var(--rule);
-    border-radius: 6px;
-    min-width: 120px;
-    justify-content: center;
-    cursor: pointer;
-    position: relative;
-    transition: border-color 0.15s, background 0.15s;
-  }
-  .shortcut-display:hover { border-color: var(--ink-faint); }
-  .shortcut-display.recording {
-    border-color: var(--accent);
-    background: #eef5f1;
-    animation: pulse-border 1s ease-in-out infinite;
-  }
-  @keyframes pulse-border {
-    0%, 100% { border-color: var(--accent); }
-    50%       { border-color: var(--ink-faint); }
-  }
+      .shortcut-display {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 5px 10px;
+        background: var(--paper-dark);
+        border: 1px solid var(--rule);
+        border-radius: 6px;
+        min-width: 120px;
+        justify-content: center;
+        cursor: pointer;
+        position: relative;
+        transition:
+          border-color 0.15s,
+          background 0.15s;
+      }
+      .shortcut-display:hover {
+        border-color: var(--ink-faint);
+      }
+      .shortcut-display.recording {
+        border-color: var(--accent);
+        background: #eef5f1;
+        animation: pulse-border 1s ease-in-out infinite;
+      }
+      @keyframes pulse-border {
+        0%,
+        100% {
+          border-color: var(--accent);
+        }
+        50% {
+          border-color: var(--ink-faint);
+        }
+      }
 
-  .key-badge {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 11px;
-    color: var(--ink);
-    background: var(--paper);
-    border: 1px solid var(--rule);
-    border-bottom: 2px solid var(--ink-faint);
-    border-radius: 4px;
-    padding: 1px 6px;
-    line-height: 1.5;
-  }
-  .shortcut-display.recording .key-badge {
-    color: var(--accent);
-    background: #eef5f1;
-    border-color: rgba(45,106,79,0.2);
-    border-bottom-color: var(--accent);
-  }
+      .key-badge {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 11px;
+        color: var(--ink);
+        background: var(--paper);
+        border: 1px solid var(--rule);
+        border-bottom: 2px solid var(--ink-faint);
+        border-radius: 4px;
+        padding: 1px 6px;
+        line-height: 1.5;
+      }
+      .shortcut-display.recording .key-badge {
+        color: var(--accent);
+        background: #eef5f1;
+        border-color: rgba(45, 106, 79, 0.2);
+        border-bottom-color: var(--accent);
+      }
 
-  .recording-hint {
-    position: absolute;
-    bottom: -18px;
-    left: 50%;
-    transform: translateX(-50%);
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 9px;
-    color: var(--accent);
-    white-space: nowrap;
-    opacity: 0;
-    transition: opacity 0.15s;
-    pointer-events: none;
-  }
-  .shortcut-display.recording .recording-hint { opacity: 1; }
+      .recording-hint {
+        position: absolute;
+        bottom: -18px;
+        left: 50%;
+        transform: translateX(-50%);
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 9px;
+        color: var(--accent);
+        white-space: nowrap;
+        opacity: 0;
+        transition: opacity 0.15s;
+        pointer-events: none;
+      }
+      .shortcut-display.recording .recording-hint {
+        opacity: 1;
+      }
 
-  .shortcut-status {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 10px;
-    height: 14px;
-    white-space: nowrap;
-    transition: color 0.2s;
-  }
-  .shortcut-status.ok       { color: var(--success); }
-  .shortcut-status.err      { color: var(--danger); }
-  .shortcut-status.checking { color: var(--ink-faint); }
+      .shortcut-status {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 10px;
+        height: 14px;
+        white-space: nowrap;
+        transition: color 0.2s;
+      }
+      .shortcut-status.ok {
+        color: var(--success);
+      }
+      .shortcut-status.err {
+        color: var(--danger);
+      }
+      .shortcut-status.checking {
+        color: var(--ink-faint);
+      }
 
-  /* Select */
-  select {
-    background: var(--paper-dark);
-    border: 1px solid var(--rule);
-    border-radius: 6px;
-    color: var(--ink);
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 11px;
-    padding: 5px 26px 5px 10px;
-    cursor: pointer;
-    appearance: none;
-    -webkit-appearance: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23b8b2a8'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 9px center;
-    min-width: 120px;
-    transition: border-color 0.15s;
-  }
-  select:hover { border-color: var(--ink-faint); }
-  select:focus { outline: none; border-color: var(--accent); }
+      /* Select */
+      select {
+        background: var(--paper-dark);
+        border: 1px solid var(--rule);
+        border-radius: 6px;
+        color: var(--ink);
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 11px;
+        padding: 5px 26px 5px 10px;
+        cursor: pointer;
+        appearance: none;
+        -webkit-appearance: none;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23b8b2a8'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 9px center;
+        min-width: 120px;
+        transition: border-color 0.15s;
+      }
+      select:hover {
+        border-color: var(--ink-faint);
+      }
+      select:focus {
+        outline: none;
+        border-color: var(--accent);
+      }
 
-  /* Toggle */
-  .toggle {
-    width: 34px; height: 19px;
-    background: var(--ink-faint);
-    border-radius: 10px;
-    position: relative;
-    cursor: pointer;
-    transition: background 0.2s;
-    flex-shrink: 0;
-    border: none;
-  }
-  .toggle::after {
-    content: '';
-    position: absolute;
-    width: 15px; height: 15px;
-    background: var(--paper);
-    border-radius: 50%;
-    top: 2px; left: 2px;
-    transition: transform 0.2s;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.15);
-  }
-  .toggle.on { background: var(--accent); }
-  .toggle.on::after { transform: translateX(15px); }
+      /* Toggle */
+      .toggle {
+        width: 34px;
+        height: 19px;
+        background: var(--ink-faint);
+        border-radius: 10px;
+        position: relative;
+        cursor: pointer;
+        transition: background 0.2s;
+        flex-shrink: 0;
+        border: none;
+      }
+      .toggle::after {
+        content: '';
+        position: absolute;
+        width: 15px;
+        height: 15px;
+        background: var(--paper);
+        border-radius: 50%;
+        top: 2px;
+        left: 2px;
+        transition: transform 0.2s;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+      }
+      .toggle.on {
+        background: var(--accent);
+      }
+      .toggle.on::after {
+        transform: translateX(15px);
+      }
 
-  /* Footer */
-  .footer {
-    position: relative;
-    z-index: 10;
-    flex-shrink: 0;
-    padding: 12px 20px;
-    border-top: 1px solid var(--rule);
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    background: var(--paper);
-  }
+      /* Model status */
+      .model-status {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 10px;
+        color: var(--ink-faint);
+        white-space: nowrap;
+      }
+      .model-status.ready {
+        color: var(--success);
+      }
 
-  .status-msg {
-    flex: 1;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 10px;
-    color: var(--ink-faint);
-    transition: color 0.3s;
-  }
-  .status-msg.saved { color: var(--success); }
-  .status-msg.error { color: var(--danger); }
+      .model-btn {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 10px;
+        padding: 5px 12px;
+        border-radius: 5px;
+        border: 1px solid var(--rule);
+        background: var(--paper-dark);
+        color: var(--ink-light);
+        cursor: pointer;
+        transition: all 0.15s;
+        white-space: nowrap;
+      }
+      .model-btn:hover {
+        background: var(--paper);
+        border-color: var(--ink-faint);
+        color: var(--ink);
+      }
+      .model-btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
 
-  .btn-save {
-    padding: 7px 20px;
-    border: none;
-    border-radius: 6px;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 11px;
-    font-weight: 500;
-    letter-spacing: 0.04em;
-    cursor: pointer;
-    background: var(--ink);
-    color: var(--paper);
-    transition: background 0.15s;
-  }
-  .btn-save:hover { background: #2d2a26; }
-  .btn-save:disabled { opacity: 0.35; cursor: not-allowed; }
-</style>
-</head>
-<body>
-<div class="app">
+      .model-progress {
+        width: 120px;
+        height: 4px;
+        background: var(--paper-dark);
+        border-radius: 2px;
+        overflow: hidden;
+        display: none;
+      }
+      .model-progress.active {
+        display: block;
+      }
+      .model-progress-fill {
+        height: 100%;
+        background: var(--accent);
+        border-radius: 2px;
+        width: 0%;
+        transition: width 0.2s linear;
+      }
 
-  <div class="header">
-    <div class="wordmark">wi<span>s</span>p</div>
-    <div class="header-sub">settings</div>
-  </div>
+      .privacy-note {
+        font-size: 12px;
+        line-height: 1.6;
+        color: var(--ink-light);
+        margin-top: 8px;
+        padding: 10px 14px;
+        background: rgba(255, 255, 255, 0.6);
+        border: 1px solid var(--rule);
+        border-radius: 8px;
+      }
 
-  <div class="content">
+      /* Footer */
+      .footer {
+        position: relative;
+        z-index: 10;
+        flex-shrink: 0;
+        padding: 12px 20px;
+        border-top: 1px solid var(--rule);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: var(--paper);
+      }
 
-    <div class="section-label">Shortcut</div>
-    <div class="row">
-      <div class="row-label">
-        Global dictation shortcut
-        <small>Hold to record, release to transcribe</small>
+      .status-msg {
+        flex: 1;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 10px;
+        color: var(--ink-faint);
+        transition: color 0.3s;
+      }
+      .status-msg.saved {
+        color: var(--success);
+      }
+      .status-msg.error {
+        color: var(--danger);
+      }
+
+      .btn-save {
+        padding: 7px 20px;
+        border: none;
+        border-radius: 6px;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 0.04em;
+        cursor: pointer;
+        background: var(--ink);
+        color: var(--paper);
+        transition: background 0.15s;
+      }
+      .btn-save:hover {
+        background: #2d2a26;
+      }
+      .btn-save:disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <div class="header">
+        <div class="wordmark">wi<span>s</span>p</div>
+        <div class="header-sub">settings</div>
       </div>
-      <div class="shortcut-recorder">
-        <div class="shortcut-display" id="shortcutDisplay" tabindex="0">
-          <span class="recording-hint">press keys…</span>
+
+      <div class="content">
+        <div class="section-label">Shortcut</div>
+        <div class="row">
+          <div class="row-label">
+            Global dictation shortcut
+            <small>Hold to record, release to transcribe</small>
+          </div>
+          <div class="shortcut-recorder">
+            <div class="shortcut-display" id="shortcutDisplay" tabindex="0">
+              <span class="recording-hint">press keys…</span>
+            </div>
+            <span class="shortcut-status" id="shortcutStatus"></span>
+          </div>
         </div>
-        <span class="shortcut-status" id="shortcutStatus"></span>
+
+        <div class="section-label">Transcription</div>
+        <div class="row">
+          <div class="row-label">
+            Language
+            <small>Whisper will transcribe in this language</small>
+          </div>
+          <select id="languageSelect">
+            <option value="auto">Auto-detect</option>
+            <option value="en">English</option>
+            <option value="es">Spanish</option>
+            <option value="fr">French</option>
+            <option value="de">German</option>
+            <option value="it">Italian</option>
+            <option value="pt">Portuguese</option>
+            <option value="ru">Russian</option>
+            <option value="zh">Chinese</option>
+            <option value="ja">Japanese</option>
+            <option value="ko">Korean</option>
+            <option value="ar">Arabic</option>
+            <option value="hi">Hindi</option>
+            <option value="nl">Dutch</option>
+            <option value="pl">Polish</option>
+            <option value="sv">Swedish</option>
+            <option value="da">Danish</option>
+            <option value="fi">Finnish</option>
+            <option value="nb">Norwegian</option>
+            <option value="tr">Turkish</option>
+            <option value="uk">Ukrainian</option>
+            <option value="he">Hebrew</option>
+            <option value="id">Indonesian</option>
+            <option value="cs">Czech</option>
+            <option value="ro">Romanian</option>
+            <option value="hu">Hungarian</option>
+            <option value="el">Greek</option>
+            <option value="th">Thai</option>
+            <option value="vi">Vietnamese</option>
+          </select>
+        </div>
+
+        <div class="section-label">System</div>
+        <div class="row">
+          <div class="row-label">
+            Launch at login
+            <small>Start Wisp automatically when you log in</small>
+          </div>
+          <button class="toggle" id="loginToggle" role="switch" aria-checked="false"></button>
+        </div>
+
+        <div class="section-label">AI Models</div>
+        <div class="row">
+          <div class="row-label">
+            Transcription model
+            <small>~1.6 GB · Whisper large-v3-turbo</small>
+          </div>
+          <span class="model-status" id="whisperStatus">Loading…</span>
+        </div>
+        <div class="row">
+          <div class="row-label">
+            Summary model
+            <small>~0.7 GB · Llama 3.2 1B Instruct</small>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px">
+            <span class="model-status" id="summaryStatus">Loading…</span>
+            <button class="model-btn" id="summaryDownloadBtn" onclick="downloadSummaryModel()">Download</button>
+            <div class="model-progress" id="summaryProgress">
+              <div class="model-progress-fill" id="summaryProgressFill"></div>
+            </div>
+          </div>
+        </div>
+        <div class="privacy-note">
+          All AI processing happens on your device. Nothing is sent to external servers.
+        </div>
+      </div>
+
+      <div class="footer">
+        <span class="status-msg" id="statusMsg"></span>
+        <button class="btn-save" id="saveBtn">Save</button>
       </div>
     </div>
+    <script>
+      const { invoke } = window.__TAURI__.core;
+      const { listen } = window.__TAURI__.event;
 
-    <div class="section-label">Transcription</div>
-    <div class="row">
-      <div class="row-label">
-        Language
-        <small>Whisper will transcribe in this language</small>
-      </div>
-      <select id="languageSelect">
-        <option value="auto">Auto-detect</option>
-        <option value="en">English</option>
-        <option value="es">Spanish</option>
-        <option value="fr">French</option>
-        <option value="de">German</option>
-        <option value="it">Italian</option>
-        <option value="pt">Portuguese</option>
-        <option value="ru">Russian</option>
-        <option value="zh">Chinese</option>
-        <option value="ja">Japanese</option>
-        <option value="ko">Korean</option>
-        <option value="ar">Arabic</option>
-        <option value="hi">Hindi</option>
-        <option value="nl">Dutch</option>
-        <option value="pl">Polish</option>
-        <option value="sv">Swedish</option>
-        <option value="da">Danish</option>
-        <option value="fi">Finnish</option>
-        <option value="nb">Norwegian</option>
-        <option value="tr">Turkish</option>
-        <option value="uk">Ukrainian</option>
-        <option value="he">Hebrew</option>
-        <option value="id">Indonesian</option>
-        <option value="cs">Czech</option>
-        <option value="ro">Romanian</option>
-        <option value="hu">Hungarian</option>
-        <option value="el">Greek</option>
-        <option value="th">Thai</option>
-        <option value="vi">Vietnamese</option>
-      </select>
-    </div>
+      let currentShortcut = 'Shift+Alt+D';
+      let pendingShortcut = null;
+      let isRecording = false;
 
-    <div class="section-label">System</div>
-    <div class="row">
-      <div class="row-label">
-        Launch at login
-        <small>Start Wisp automatically when you log in</small>
-      </div>
-      <button class="toggle" id="loginToggle" role="switch" aria-checked="false"></button>
-    </div>
+      async function load() {
+        try {
+          const s = await invoke('get_settings');
+          currentShortcut = s.shortcut || 'Shift+Alt+D';
+          renderShortcut(currentShortcut);
+          document.getElementById('languageSelect').value = s.language || 'en';
+          const tog = document.getElementById('loginToggle');
+          tog.classList.toggle('on', !!s.launch_at_login);
+          tog.setAttribute('aria-checked', String(!!s.launch_at_login));
+        } catch (e) {
+          console.error('load settings:', e);
+          renderShortcut(currentShortcut);
+        }
+        loadAiModelStatus();
+      }
 
-  </div>
+      function renderShortcut(combo) {
+        const display = document.getElementById('shortcutDisplay');
+        display.querySelectorAll('.key-badge').forEach(b => b.remove());
+        const hint = display.querySelector('.recording-hint');
+        (combo ? combo.split('+') : []).forEach(k => {
+          const badge = document.createElement('span');
+          badge.className = 'key-badge';
+          badge.textContent = humanKey(k);
+          display.insertBefore(badge, hint);
+        });
+      }
 
-  <div class="footer">
-    <span class="status-msg" id="statusMsg"></span>
-    <button class="btn-save" id="saveBtn">Save</button>
-  </div>
+      function humanKey(k) {
+        const map = {
+          Super: '⌘',
+          Cmd: '⌘',
+          Meta: '⌘',
+          Alt: '⌥',
+          Option: '⌥',
+          Ctrl: '⌃',
+          Control: '⌃',
+          Shift: '⇧',
+          Space: '␣',
+          Return: '↵',
+          Enter: '↵',
+          Backspace: '⌫',
+          Delete: '⌦',
+          ArrowUp: '↑',
+          ArrowDown: '↓',
+          ArrowLeft: '←',
+          ArrowRight: '→',
+        };
+        return map[k] || k;
+      }
 
-</div>
-<script>
-const { invoke } = window.__TAURI__.core;
+      const MODIFIERS = new Set(['Meta', 'Alt', 'Control', 'Shift']);
+      const BLOCKED = new Set([
+        'Meta+Space',
+        'Meta+Tab',
+        'Meta+Q',
+        'Meta+W',
+        'Meta+H',
+        'Meta+M',
+        'Control+Space',
+        'Meta+Shift+3',
+        'Meta+Shift+4',
+        'Meta+Shift+5',
+      ]);
 
-let currentShortcut = 'Shift+Alt+D';
-let pendingShortcut  = null;
-let isRecording      = false;
+      function keyToTauri(e) {
+        const mods = [];
+        if (e.metaKey) mods.push('Super');
+        if (e.altKey) mods.push('Alt');
+        if (e.ctrlKey) mods.push('Ctrl');
+        if (e.shiftKey) mods.push('Shift');
+        if (MODIFIERS.has(e.key)) return null;
+        if (!mods.length) return null;
 
-async function load() {
-  try {
-    const s = await invoke('get_settings');
-    currentShortcut = s.shortcut || 'Shift+Alt+D';
-    renderShortcut(currentShortcut);
-    document.getElementById('languageSelect').value = s.language || 'en';
-    const tog = document.getElementById('loginToggle');
-    tog.classList.toggle('on', !!s.launch_at_login);
-    tog.setAttribute('aria-checked', String(!!s.launch_at_login));
-  } catch(e) {
-    console.error('load settings:', e);
-    renderShortcut(currentShortcut);
-  }
-}
+        // Use e.code (physical key) instead of e.key so Option+D gives "D" not "∂"
+        // e.code is like "KeyD", "Digit1", "F5", "Space", "ArrowUp" etc.
+        const codeMap = {
+          Space: 'Space',
+          Enter: 'Return',
+          NumpadEnter: 'Return',
+          ArrowUp: 'Up',
+          ArrowDown: 'Down',
+          ArrowLeft: 'Left',
+          ArrowRight: 'Right',
+          Backspace: 'Backspace',
+          Delete: 'Delete',
+          Tab: 'Tab',
+          Escape: 'Escape',
+          Minus: 'Minus',
+          Equal: 'Equal',
+          BracketLeft: 'LBracket',
+          BracketRight: 'RBracket',
+          Backslash: 'Backslash',
+          Semicolon: 'Semicolon',
+          Quote: 'Quote',
+          Comma: 'Comma',
+          Period: 'Period',
+          Slash: 'Slash',
+          Backquote: 'Grave',
+        };
 
-function renderShortcut(combo) {
-  const display = document.getElementById('shortcutDisplay');
-  display.querySelectorAll('.key-badge').forEach(b => b.remove());
-  const hint = display.querySelector('.recording-hint');
-  (combo ? combo.split('+') : []).forEach(k => {
-    const badge = document.createElement('span');
-    badge.className = 'key-badge';
-    badge.textContent = humanKey(k);
-    display.insertBefore(badge, hint);
-  });
-}
+        let mapped;
+        if (codeMap[e.code]) {
+          mapped = codeMap[e.code];
+        } else if (e.code.startsWith('Key')) {
+          mapped = e.code.slice(3); // "KeyD" → "D"
+        } else if (e.code.startsWith('Digit')) {
+          mapped = e.code.slice(5); // "Digit1" → "1"
+        } else if (e.code.startsWith('F') && e.code.length <= 3) {
+          mapped = e.code; // "F1"–"F12"
+        } else if (e.code.startsWith('Numpad')) {
+          mapped = e.code.slice(6); // "Numpad0" → "0"
+        } else {
+          // fallback to key for anything else, strip accents
+          mapped = e.key.length === 1 ? e.key.toUpperCase() : e.key;
+        }
 
-function humanKey(k) {
-  const map = {
-    'Super':'⌘','Cmd':'⌘','Meta':'⌘',
-    'Alt':'⌥','Option':'⌥',
-    'Ctrl':'⌃','Control':'⌃',
-    'Shift':'⇧',
-    'Space':'␣','Return':'↵','Enter':'↵',
-    'Backspace':'⌫','Delete':'⌦',
-    'ArrowUp':'↑','ArrowDown':'↓','ArrowLeft':'←','ArrowRight':'→',
-  };
-  return map[k] || k;
-}
+        return [...mods, mapped].join('+');
+      }
 
-const MODIFIERS = new Set(['Meta','Alt','Control','Shift']);
-const BLOCKED   = new Set([
-  'Meta+Space','Meta+Tab','Meta+Q','Meta+W','Meta+H','Meta+M',
-  'Control+Space','Meta+Shift+3','Meta+Shift+4','Meta+Shift+5',
-]);
+      function startRecording() {
+        isRecording = true;
+        const d = document.getElementById('shortcutDisplay');
+        d.classList.add('recording');
+        d.querySelectorAll('.key-badge').forEach(b => b.remove());
+        setShortcutStatus('', '');
+      }
 
-function keyToTauri(e) {
-  const mods = [];
-  if (e.metaKey)  mods.push('Super');
-  if (e.altKey)   mods.push('Alt');
-  if (e.ctrlKey)  mods.push('Ctrl');
-  if (e.shiftKey) mods.push('Shift');
-  if (MODIFIERS.has(e.key)) return null;
-  if (!mods.length) return null;
+      function stopRecording() {
+        isRecording = false;
+        document.getElementById('shortcutDisplay').classList.remove('recording');
+      }
 
-  // Use e.code (physical key) instead of e.key so Option+D gives "D" not "∂"
-  // e.code is like "KeyD", "Digit1", "F5", "Space", "ArrowUp" etc.
-  const codeMap = {
-    'Space':'Space','Enter':'Return','NumpadEnter':'Return',
-    'ArrowUp':'Up','ArrowDown':'Down','ArrowLeft':'Left','ArrowRight':'Right',
-    'Backspace':'Backspace','Delete':'Delete','Tab':'Tab','Escape':'Escape',
-    'Minus':'Minus','Equal':'Equal','BracketLeft':'LBracket','BracketRight':'RBracket',
-    'Backslash':'Backslash','Semicolon':'Semicolon','Quote':'Quote',
-    'Comma':'Comma','Period':'Period','Slash':'Slash','Backquote':'Grave',
-  };
+      document.getElementById('shortcutDisplay').addEventListener('click', () => {
+        if (isRecording) {
+          stopRecording();
+          renderShortcut(pendingShortcut || currentShortcut);
+        } else startRecording();
+      });
 
-  let mapped;
-  if (codeMap[e.code]) {
-    mapped = codeMap[e.code];
-  } else if (e.code.startsWith('Key')) {
-    mapped = e.code.slice(3); // "KeyD" → "D"
-  } else if (e.code.startsWith('Digit')) {
-    mapped = e.code.slice(5); // "Digit1" → "1"
-  } else if (e.code.startsWith('F') && e.code.length <= 3) {
-    mapped = e.code; // "F1"–"F12"
-  } else if (e.code.startsWith('Numpad')) {
-    mapped = e.code.slice(6); // "Numpad0" → "0"
-  } else {
-    // fallback to key for anything else, strip accents
-    mapped = e.key.length === 1 ? e.key.toUpperCase() : e.key;
-  }
+      document.getElementById('shortcutDisplay').addEventListener('keydown', e => {
+        if (!isRecording) {
+          if (e.key === 'Enter' || e.key === ' ') startRecording();
+          return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
 
-  return [...mods, mapped].join('+');
-}
+        if (e.key === 'Escape') {
+          stopRecording();
+          renderShortcut(pendingShortcut || currentShortcut);
+          return;
+        }
 
-function startRecording() {
-  isRecording = true;
-  const d = document.getElementById('shortcutDisplay');
-  d.classList.add('recording');
-  d.querySelectorAll('.key-badge').forEach(b => b.remove());
-  setShortcutStatus('', '');
-}
+        const display = document.getElementById('shortcutDisplay');
+        const hint = display.querySelector('.recording-hint');
+        display.querySelectorAll('.key-badge').forEach(b => b.remove());
+        const mods = [];
+        if (e.metaKey) mods.push('Super');
+        if (e.altKey) mods.push('Alt');
+        if (e.ctrlKey) mods.push('Ctrl');
+        if (e.shiftKey) mods.push('Shift');
+        // Use physical key code for display too, so Option+D shows "D" not "∂"
+        let physicalKey;
+        if (MODIFIERS.has(e.key)) {
+          physicalKey = null;
+        } else if (e.code.startsWith('Key')) {
+          physicalKey = e.code.slice(3);
+        } else if (e.code.startsWith('Digit')) {
+          physicalKey = e.code.slice(5);
+        } else {
+          physicalKey = e.key.length === 1 ? e.key.toUpperCase() : e.key;
+        }
+        const liveKeys = physicalKey ? [...mods, physicalKey] : mods;
+        liveKeys.forEach(k => {
+          const b = document.createElement('span');
+          b.className = 'key-badge';
+          b.textContent = humanKey(k);
+          display.insertBefore(b, hint);
+        });
 
-function stopRecording() {
-  isRecording = false;
-  document.getElementById('shortcutDisplay').classList.remove('recording');
-}
+        const combo = keyToTauri(e);
+        if (!combo) return;
 
-document.getElementById('shortcutDisplay').addEventListener('click', () => {
-  if (isRecording) { stopRecording(); renderShortcut(pendingShortcut || currentShortcut); }
-  else startRecording();
-});
+        stopRecording();
 
-document.getElementById('shortcutDisplay').addEventListener('keydown', e => {
-  if (!isRecording) { if (e.key === 'Enter' || e.key === ' ') startRecording(); return; }
-  e.preventDefault(); e.stopPropagation();
+        // Build block-check combo using physical code
+        const physKey = e.code.startsWith('Key')
+          ? e.code.slice(3)
+          : e.code.startsWith('Digit')
+            ? e.code.slice(5)
+            : e.key;
+        const browserCombo = [
+          e.metaKey ? 'Meta' : null,
+          e.ctrlKey ? 'Control' : null,
+          e.altKey ? 'Alt' : null,
+          e.shiftKey ? 'Shift' : null,
+          physKey,
+        ]
+          .filter(Boolean)
+          .join('+');
+        if (BLOCKED.has(browserCombo)) {
+          renderShortcut(pendingShortcut || currentShortcut);
+          setShortcutStatus('err', 'Reserved by macOS');
+          return;
+        }
 
-  if (e.key === 'Escape') {
-    stopRecording(); renderShortcut(pendingShortcut || currentShortcut); return;
-  }
+        validateShortcut(combo);
+      });
 
-  const display = document.getElementById('shortcutDisplay');
-  const hint = display.querySelector('.recording-hint');
-  display.querySelectorAll('.key-badge').forEach(b => b.remove());
-  const mods = [];
-  if (e.metaKey)  mods.push('Super');
-  if (e.altKey)   mods.push('Alt');
-  if (e.ctrlKey)  mods.push('Ctrl');
-  if (e.shiftKey) mods.push('Shift');
-  // Use physical key code for display too, so Option+D shows "D" not "∂"
-  let physicalKey;
-  if (MODIFIERS.has(e.key)) {
-    physicalKey = null;
-  } else if (e.code.startsWith('Key')) {
-    physicalKey = e.code.slice(3);
-  } else if (e.code.startsWith('Digit')) {
-    physicalKey = e.code.slice(5);
-  } else {
-    physicalKey = e.key.length === 1 ? e.key.toUpperCase() : e.key;
-  }
-  const liveKeys = physicalKey ? [...mods, physicalKey] : mods;
-  liveKeys.forEach(k => {
-    const b = document.createElement('span');
-    b.className = 'key-badge'; b.textContent = humanKey(k);
-    display.insertBefore(b, hint);
-  });
+      async function validateShortcut(combo) {
+        setShortcutStatus('checking', 'checking…');
+        renderShortcut(combo);
+        try {
+          const result = await invoke('validate_shortcut', { shortcut: combo });
+          if (result.ok) {
+            pendingShortcut = combo;
+            setShortcutStatus('ok', '✓ valid');
+          } else {
+            renderShortcut(pendingShortcut || currentShortcut);
+            setShortcutStatus('err', result.error || 'invalid');
+          }
+        } catch (e) {
+          renderShortcut(pendingShortcut || currentShortcut);
+          setShortcutStatus('err', 'error checking');
+        }
+      }
 
-  const combo = keyToTauri(e);
-  if (!combo) return;
+      function setShortcutStatus(type, msg) {
+        const el = document.getElementById('shortcutStatus');
+        el.className = 'shortcut-status ' + type;
+        el.textContent = msg;
+      }
 
-  stopRecording();
+      document.getElementById('loginToggle').addEventListener('click', function () {
+        this.classList.toggle('on');
+        this.setAttribute('aria-checked', String(this.classList.contains('on')));
+      });
 
-  // Build block-check combo using physical code
-  const physKey = e.code.startsWith('Key') ? e.code.slice(3)
-    : e.code.startsWith('Digit') ? e.code.slice(5)
-    : e.key;
-  const browserCombo = [
-    e.metaKey ? 'Meta' : null, e.ctrlKey ? 'Control' : null,
-    e.altKey ? 'Alt' : null, e.shiftKey ? 'Shift' : null, physKey,
-  ].filter(Boolean).join('+');
-  if (BLOCKED.has(browserCombo)) {
-    renderShortcut(pendingShortcut || currentShortcut);
-    setShortcutStatus('err', 'Reserved by macOS');
-    return;
-  }
+      document.getElementById('saveBtn').addEventListener('click', async () => {
+        const btn = document.getElementById('saveBtn');
+        const msg = document.getElementById('statusMsg');
+        btn.disabled = true;
 
-  validateShortcut(combo);
-});
+        const shortcut = pendingShortcut || currentShortcut;
+        const language = document.getElementById('languageSelect').value;
+        const launchAtLogin = document.getElementById('loginToggle').classList.contains('on');
 
-async function validateShortcut(combo) {
-  setShortcutStatus('checking', 'checking…');
-  renderShortcut(combo);
-  try {
-    const result = await invoke('validate_shortcut', { shortcut: combo });
-    if (result.ok) {
-      pendingShortcut = combo;
-      setShortcutStatus('ok', '✓ valid');
-    } else {
-      renderShortcut(pendingShortcut || currentShortcut);
-      setShortcutStatus('err', result.error || 'invalid');
-    }
-  } catch(e) {
-    renderShortcut(pendingShortcut || currentShortcut);
-    setShortcutStatus('err', 'error checking');
-  }
-}
+        try {
+          await invoke('save_settings', { shortcut, language, launchAtLogin });
+          currentShortcut = shortcut;
+          pendingShortcut = null;
+          setShortcutStatus('', '');
+          msg.className = 'status-msg saved';
+          msg.textContent = 'Saved.';
+          setTimeout(() => {
+            msg.textContent = '';
+            msg.className = 'status-msg';
+          }, 2000);
+        } catch (e) {
+          msg.className = 'status-msg error';
+          msg.textContent = String(e);
+        } finally {
+          btn.disabled = false;
+        }
+      });
 
-function setShortcutStatus(type, msg) {
-  const el = document.getElementById('shortcutStatus');
-  el.className = 'shortcut-status ' + type;
-  el.textContent = msg;
-}
+      async function loadAiModelStatus() {
+        try {
+          const status = await invoke('get_ai_model_status');
+          const whisperEl = document.getElementById('whisperStatus');
+          const summaryEl = document.getElementById('summaryStatus');
+          const btn = document.getElementById('summaryDownloadBtn');
 
-document.getElementById('loginToggle').addEventListener('click', function() {
-  this.classList.toggle('on');
-  this.setAttribute('aria-checked', String(this.classList.contains('on')));
-});
+          if (status.whisper_ready) {
+            whisperEl.textContent = 'Ready';
+            whisperEl.classList.add('ready');
+          } else {
+            whisperEl.textContent = 'Loading…';
+          }
 
-document.getElementById('saveBtn').addEventListener('click', async () => {
-  const btn = document.getElementById('saveBtn');
-  const msg = document.getElementById('statusMsg');
-  btn.disabled = true;
+          if (status.summary_ready) {
+            summaryEl.textContent = 'Ready';
+            summaryEl.classList.add('ready');
+            btn.style.display = 'none';
+          } else {
+            summaryEl.textContent = 'Not downloaded';
+            btn.style.display = 'block';
+          }
+        } catch (e) {
+          console.error('loadAiModelStatus failed:', e);
+        }
+      }
 
-  const shortcut      = pendingShortcut || currentShortcut;
-  const language      = document.getElementById('languageSelect').value;
-  const launchAtLogin = document.getElementById('loginToggle').classList.contains('on');
+      async function downloadSummaryModel() {
+        const btn = document.getElementById('summaryDownloadBtn');
+        const progress = document.getElementById('summaryProgress');
+        const fill = document.getElementById('summaryProgressFill');
+        const status = document.getElementById('summaryStatus');
 
-  try {
-    await invoke('save_settings', { shortcut, language, launchAtLogin });
-    currentShortcut = shortcut;
-    pendingShortcut = null;
-    setShortcutStatus('', '');
-    msg.className = 'status-msg saved';
-    msg.textContent = 'Saved.';
-    setTimeout(() => { msg.textContent = ''; msg.className = 'status-msg'; }, 2000);
-  } catch(e) {
-    msg.className = 'status-msg error';
-    msg.textContent = String(e);
-  } finally {
-    btn.disabled = false;
-  }
-});
+        btn.disabled = true;
+        btn.style.display = 'none';
+        progress.classList.add('active');
+        status.textContent = 'Downloading…';
 
-load();
-</script>
-</body>
+        try {
+          await invoke('start_summary_model_download');
+        } catch (e) {
+          console.error('start_summary_model_download failed:', e);
+          btn.disabled = false;
+          btn.style.display = 'block';
+          progress.classList.remove('active');
+          status.textContent = 'Not downloaded';
+        }
+      }
+
+      listen('summary-model-download-progress', e => {
+        const { percent } = e.payload;
+        const fill = document.getElementById('summaryProgressFill');
+        const status = document.getElementById('summaryStatus');
+        if (fill) fill.style.width = percent.toFixed(1) + '%';
+        if (status) status.textContent = `Downloading… ${percent.toFixed(0)}%`;
+      });
+
+      listen('summary-model-download-complete', () => {
+        const progress = document.getElementById('summaryProgress');
+        const status = document.getElementById('summaryStatus');
+        const btn = document.getElementById('summaryDownloadBtn');
+        if (progress) progress.classList.remove('active');
+        if (status) {
+          status.textContent = 'Ready';
+          status.classList.add('ready');
+        }
+        if (btn) btn.style.display = 'none';
+      });
+
+      load();
+    </script>
+  </body>
 </html>

@@ -1,24 +1,88 @@
+# ── Build outputs ──────────────────────────────────────────────────────────────
+
 # Rust / Tauri
 src-tauri/target/
 src-tauri/gen/
-src-tauri/__MACOSX/
 
 # Node
 node_modules/
 dist/
 
-# macOS
-.DS_Store
+# ── Large binary assets (models, libraries) ───────────────────────────────────
 
-# Logs
-*.log
-
-# Models (too large to commit)
+# AI/ML models (downloaded at runtime — too large to commit)
 src-tauri/*.bin
 src-tauri/*.mlmodelc
 src-tauri/*.mlpackage
 src-tauri/*.zip
+src-tauri/*.gguf
 
-# IDE
+# Bundled libraries (copied at build time)
+src-tauri/libs/
+
+# ── OS metadata ───────────────────────────────────────────────────────────────
+
+# macOS
+.DS_Store
+**/.DS_Store
+__MACOSX/
+
+# Windows
+**/Thumbs.db
+desktop.ini
+
+# ── Logs & temporary files ────────────────────────────────────────────────────
+
+*.log
+*.part
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+*~
+
+# ── IDE & editor configs ──────────────────────────────────────────────────────
+
 .vscode/
 .idea/
+
+# ── Cloud / AI assistant configs ──────────────────────────────────────────────
+
+# Claude Code / Claude Desktop agent configs
+.claude/
+
+# Cursor IDE
+.cursor/
+
+# Windsurf IDE
+.windsurf/
+
+# GitHub Codespaces / VS Code dev containers
+.devcontainer/
+
+# ── Secrets & credentials ─────────────────────────────────────────────────────
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Certificates & keys
+*.pem
+*.key
+*.p12
+*.cer
+*.mobileprovision
+
+# ── Project-specific ──────────────────────────────────────────────────────────
+
+# Build helper scripts (generated / copied at build time)
+src-tauri/scripts/
+
+# Hugging Face / model download cache
+src-tauri/.cache/
+
+# App runtime data (created after first launch)
+src-tauri/*.db
+src-tauri/*.db-journal

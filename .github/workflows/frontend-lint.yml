@@ -1,0 +1,43 @@
+name: Frontend Lint
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - '*.html'
+      - '.eslintrc.json'
+      - '.prettierrc'
+      - 'package.json'
+      - '.github/workflows/frontend-lint.yml'
+  pull_request:
+    branches: [main, master]
+    paths:
+      - '*.html'
+      - '.eslintrc.json'
+      - '.prettierrc'
+      - 'package.json'
+      - '.github/workflows/frontend-lint.yml'
+
+jobs:
+  lint:
+    name: ESLint + Prettier
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check formatting (Prettier)
+        run: npm run format:check
+
+      - name: Run ESLint
+        run: npm run lint

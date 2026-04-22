@@ -1,499 +1,1163 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Wisp</title>
-  <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <style>
-    :root {
-      --paper: #f7f4ef;
-      --paper-dark: #ede9e0;
-      --ink: #1a1814;
-      --ink-light: #6b6560;
-      --ink-faint: #b8b2a8;
-      --accent: #2d6a4f;
-      --rule: rgba(26,24,20,0.08);
-    }
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Wisp</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --paper: #f7f4ef;
+        --paper-dark: #ede9e0;
+        --ink: #1a1814;
+        --ink-light: #6b6560;
+        --ink-faint: #b8b2a8;
+        --accent: #2d6a4f;
+        --rule: rgba(26, 24, 20, 0.08);
+      }
 
-    * { margin: 0; padding: 0; box-sizing: border-box; }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
 
-    html, body {
-      height: 100%;
-      background: var(--paper-dark);
-      font-family: 'Lora', Georgia, serif;
-      color: var(--ink);
-      -webkit-font-smoothing: antialiased;
-    }
+      html,
+      body {
+        height: 100%;
+        background: var(--paper-dark);
+        font-family: 'Lora', Georgia, serif;
+        color: var(--ink);
+        -webkit-font-smoothing: antialiased;
+      }
 
-    .app {
-      height: 100%;
-      display: flex;
-      flex-direction: column;
-      background: var(--paper);
-      position: relative;
-      overflow: hidden;
-    }
+      .app {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        background: var(--paper);
+        position: relative;
+        overflow: hidden;
+      }
 
-    .app::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background-image: repeating-linear-gradient(
-        transparent, transparent 27px,
-        var(--rule) 27px, var(--rule) 28px
-      );
-      pointer-events: none;
-      z-index: 0;
-      opacity: 0.4;
-    }
+      .app::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background-image: repeating-linear-gradient(
+          transparent,
+          transparent 27px,
+          var(--rule) 27px,
+          var(--rule) 28px
+        );
+        pointer-events: none;
+        z-index: 0;
+        opacity: 0.4;
+      }
 
-    .header {
-      position: relative;
-      z-index: 10;
-      padding: 14px 20px 12px;
-      border-bottom: 1px solid var(--rule);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      background: var(--paper);
-      -webkit-app-region: drag;
-    }
+      .header {
+        position: relative;
+        z-index: 10;
+        padding: 14px 20px 12px;
+        border-bottom: 1px solid var(--rule);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: var(--paper);
+        -webkit-app-region: drag;
+      }
 
-    .header-left {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      -webkit-app-region: no-drag;
-    }
+      .header-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        -webkit-app-region: no-drag;
+      }
 
-    .wordmark {
-      font-family: 'Lora', serif;
-      font-size: 15px;
-      font-weight: 500;
-      letter-spacing: 0.02em;
-      color: var(--ink);
-    }
+      .wordmark {
+        font-family: 'Lora', serif;
+        font-size: 15px;
+        font-weight: 500;
+        letter-spacing: 0.02em;
+        color: var(--ink);
+      }
 
-    .wordmark span { color: var(--accent); }
+      .wordmark span {
+        color: var(--accent);
+      }
 
-    .status-pill {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      padding: 3px 9px;
-      border-radius: 20px;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 10px;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      background: var(--paper-dark);
-      color: var(--ink-light);
-      transition: all 0.3s ease;
-    }
+      .header-right {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        -webkit-app-region: no-drag;
+      }
 
-    .status-pill.recording { background: #e8f5ef; color: var(--accent); }
-    .status-pill.loading { background: #fef9ee; color: #c17f3a; }
+      .search-box {
+        padding: 6px 12px;
+        border: 1px solid var(--rule);
+        border-radius: 6px;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 12px;
+        background: var(--paper);
+        color: var(--ink);
+        outline: none;
+        width: 220px;
+        transition: width 0.2s, border-color 0.2s;
+      }
+      .search-box:focus {
+        width: 300px;
+        border-color: var(--accent);
+      }
+      .search-box::placeholder {
+        color: var(--ink-faint);
+      }
 
-    .status-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--ink-faint);
-      transition: all 0.3s ease;
-    }
+      .status-pill {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 9px;
+        border-radius: 20px;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 10px;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        background: var(--paper-dark);
+        color: var(--ink-light);
+        transition: all 0.3s ease;
+      }
 
-    .status-dot.live {
-      background: var(--accent);
-      animation: breathe 2s ease-in-out infinite;
-    }
+      .status-pill.recording {
+        background: #e8f5ef;
+        color: var(--accent);
+      }
+      .status-pill.loading {
+        background: #fef9ee;
+        color: #c17f3a;
+      }
 
-    .status-dot.loading {
-      background: #c17f3a;
-      animation: breathe 1.5s ease-in-out infinite;
-    }
+      .status-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--ink-faint);
+        transition: all 0.3s ease;
+      }
 
-    @keyframes breathe {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.5; transform: scale(0.7); }
-    }
+      .status-dot.live {
+        background: var(--accent);
+        animation: breathe 2s ease-in-out infinite;
+      }
 
-    .toolbar {
-      position: relative;
-      z-index: 10;
-      padding: 10px 20px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      border-bottom: 1px solid var(--rule);
-      background: var(--paper);
-    }
+      .status-dot.loading {
+        background: #c17f3a;
+        animation: breathe 1.5s ease-in-out infinite;
+      }
 
-    .btn-record {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      padding: 7px 16px;
-      border: none;
-      border-radius: 6px;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 11px;
-      font-weight: 500;
-      letter-spacing: 0.04em;
-      cursor: pointer;
-      background: var(--ink);
-      color: var(--paper);
-      transition: all 0.2s;
-    }
+      @keyframes breathe {
+        0%, 100% { opacity: 1; transform: scale(1); }
+        50% { opacity: 0.5; transform: scale(0.7); }
+      }
 
-    .btn-record:hover { background: #2d2a26; }
-    .btn-record:disabled { opacity: 0.4; cursor: not-allowed; }
-    .btn-record.recording { background: #c0392b; }
-    .btn-record.recording:hover { background: #a93226; }
+      .toolbar {
+        position: relative;
+        z-index: 10;
+        padding: 10px 20px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        border-bottom: 1px solid var(--rule);
+        background: var(--paper);
+      }
 
-    .rec-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: #e74c3c;
-    }
+      .btn-record {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        padding: 7px 16px;
+        border: none;
+        border-radius: 6px;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 0.04em;
+        cursor: pointer;
+        background: var(--ink);
+        color: var(--paper);
+        transition: all 0.2s;
+      }
 
-    .btn-record.recording .rec-dot {
-      background: var(--paper);
-      animation: blink 1s step-end infinite;
-    }
+      .btn-record:hover { background: #2d2a26; }
+      .btn-record:disabled { opacity: 0.4; cursor: not-allowed; }
+      .btn-record.recording { background: #c0392b; }
+      .btn-record.recording:hover { background: #a93226; }
 
-    @keyframes blink {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0; }
-    }
+      .rec-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #e74c3c;
+      }
 
-    .btn-ghost {
-      padding: 7px 12px;
-      border: 1px solid var(--rule);
-      border-radius: 6px;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 10px;
-      letter-spacing: 0.04em;
-      cursor: pointer;
-      background: transparent;
-      color: var(--ink-light);
-      transition: all 0.2s;
-    }
+      .btn-record.recording .rec-dot {
+        background: var(--paper);
+        animation: blink 1s step-end infinite;
+      }
 
-    .btn-ghost:hover { background: var(--paper-dark); color: var(--ink); }
+      @keyframes blink {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0; }
+      }
 
-    .toolbar-spacer { flex: 1; }
+      .btn-ghost {
+        padding: 7px 12px;
+        border: 1px solid var(--rule);
+        border-radius: 6px;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 10px;
+        letter-spacing: 0.04em;
+        cursor: pointer;
+        background: transparent;
+        color: var(--ink-light);
+        transition: all 0.2s;
+      }
 
-    .duration {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 11px;
-      color: var(--ink-faint);
-      display: none;
-    }
+      .btn-ghost:hover {
+        background: var(--paper-dark);
+        color: var(--ink);
+      }
 
-    .duration.visible { display: block; }
+      .toolbar-spacer { flex: 1; }
 
-    .error-banner {
-      display: none;
-      margin: 10px 20px 0;
-      padding: 8px 12px;
-      background: #fdf0ee;
-      border-left: 3px solid #c0392b;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 11px;
-      color: #c0392b;
-      border-radius: 0 4px 4px 0;
-      position: relative;
-      z-index: 10;
-    }
+      .duration {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 11px;
+        color: var(--ink-faint);
+        display: none;
+      }
+      .duration.visible { display: block; }
 
-    .error-banner.visible { display: block; }
+      .error-banner {
+        display: none;
+        margin: 10px 20px 0;
+        padding: 8px 12px;
+        background: #fdf0ee;
+        border-left: 3px solid #c0392b;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 11px;
+        color: #c0392b;
+        border-radius: 0 4px 4px 0;
+        position: relative;
+        z-index: 10;
+      }
+      .error-banner.visible { display: block; }
 
-    .notepad {
-      flex: 1;
-      overflow-y: auto;
-      position: relative;
-      z-index: 1;
-      padding: 28px 36px 48px;
-      scroll-behavior: smooth;
-    }
+      .notepad {
+        flex: 1;
+        overflow-y: auto;
+        position: relative;
+        z-index: 1;
+        padding: 32px 48px 64px;
+        scroll-behavior: smooth;
+      }
 
-    .notepad::-webkit-scrollbar { width: 4px; }
-    .notepad::-webkit-scrollbar-track { background: transparent; }
-    .notepad::-webkit-scrollbar-thumb { background: var(--ink-faint); border-radius: 2px; }
+      .notepad::-webkit-scrollbar { width: 4px; }
+      .notepad::-webkit-scrollbar-track { background: transparent; }
+      .notepad::-webkit-scrollbar-thumb { background: var(--ink-faint); border-radius: 2px; }
 
-    .empty {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      height: 100%;
-      gap: 12px;
-      color: var(--ink-faint);
-      text-align: center;
-    }
+      /* ── Meeting List ── */
+      .meeting-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
 
-    .empty-icon { font-size: 28px; opacity: 0.35; }
+      .meeting-item {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 18px 20px;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: all 0.15s;
+        border: 1px solid transparent;
+      }
+      .meeting-item:hover {
+        background: var(--paper-dark);
+        border-color: var(--rule);
+      }
 
-    .empty p {
-      font-style: italic;
-      font-size: 13px;
-      line-height: 1.6;
-      max-width: 200px;
-    }
+      .meeting-item-title {
+        font-family: 'Lora', serif;
+        font-size: 15px;
+        font-weight: 500;
+        color: var(--ink);
+      }
 
-    .transcript-body { display: none; }
-    .transcript-body.visible { display: block; }
+      .meeting-item-meta {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 10px;
+        color: var(--ink-faint);
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
 
-    .session-header {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 28px;
-    }
+      .meeting-item-preview {
+        font-family: 'Lora', serif;
+        font-size: 13px;
+        color: var(--ink-light);
+        line-height: 1.6;
+        margin-top: 4px;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
 
-    .session-date {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 9px;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      color: var(--ink-faint);
-      white-space: nowrap;
-    }
+      /* ── Meeting Detail ── */
+      .detail-header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 24px;
+      }
 
-    .session-line {
-      flex: 1;
-      height: 1px;
-      background: var(--rule);
-    }
+      .detail-back {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 11px;
+        color: var(--accent);
+        cursor: pointer;
+        background: none;
+        border: none;
+        padding: 0;
+      }
+      .detail-back:hover { text-decoration: underline; }
 
-    #flowPara {
-      font-family: 'Lora', serif;
-      font-size: 14px;
-      line-height: 1.9;
-      color: var(--ink);
-    }
+      .detail-title {
+        font-family: 'Lora', serif;
+        font-size: 16px;
+        font-weight: 500;
+        flex: 1;
+      }
 
-    .cursor {
-      display: inline-block;
-      width: 2px;
-      height: 13px;
-      background: var(--accent);
-      margin-left: 2px;
-      vertical-align: text-bottom;
-      animation: cursor-blink 1s step-end infinite;
-    }
+      .detail-date {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 10px;
+        color: var(--ink-faint);
+      }
 
-    @keyframes cursor-blink {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0; }
-    }
-  </style>
-</head>
-<body>
-<div class="app">
+      .detail-transcript {
+        font-family: 'Lora', serif;
+        font-size: 15px;
+        line-height: 1.9;
+        color: var(--ink);
+        white-space: pre-wrap;
+      }
 
-  <div class="header">
-    <div class="header-left">
-      <div class="wordmark">wi<span>s</span>p</div>
-      <div class="status-pill" id="statusPill">
-        <div class="status-dot" id="statusDot"></div>
-        <span id="statusText">loading...</span>
+      .detail-section {
+        margin-bottom: 24px;
+      }
+
+      .detail-section-label {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 10px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--ink-faint);
+        margin-bottom: 8px;
+        padding-bottom: 4px;
+        border-bottom: 1px solid var(--rule);
+      }
+
+      .detail-summary {
+        font-family: 'Lora', serif;
+        font-size: 14px;
+        line-height: 1.8;
+        color: var(--ink);
+      }
+
+      .detail-actions {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+      }
+      .detail-actions li {
+        font-family: 'Lora', serif;
+        font-size: 14px;
+        line-height: 1.8;
+        color: var(--ink);
+        padding-left: 18px;
+        position: relative;
+      }
+      .detail-actions li::before {
+        content: '—';
+        position: absolute;
+        left: 0;
+        color: var(--accent);
+      }
+
+      .detail-empty {
+        font-family: 'Lora', serif;
+        font-size: 13px;
+        font-style: italic;
+        color: var(--ink-faint);
+      }
+
+      .empty {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+        gap: 12px;
+        color: var(--ink-faint);
+        text-align: center;
+      }
+
+      .empty-icon { font-size: 28px; opacity: 0.35; }
+      .empty p {
+        font-style: italic;
+        font-size: 13px;
+        line-height: 1.6;
+        max-width: 200px;
+      }
+
+      .cursor {
+        display: inline-block;
+        width: 2px;
+        height: 13px;
+        background: var(--accent);
+        margin-left: 2px;
+        vertical-align: text-bottom;
+        animation: cursor-blink 1s step-end infinite;
+      }
+
+      @keyframes cursor-blink {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0; }
+      }
+
+      .summary-progress-wrap {
+        display: none;
+        align-items: center;
+        gap: 10px;
+        margin-top: 8px;
+      }
+      .summary-progress-wrap.active {
+        display: flex;
+      }
+      .summary-progress-track {
+        width: 160px;
+        height: 4px;
+        background: var(--paper-dark);
+        border-radius: 2px;
+        overflow: hidden;
+      }
+      .summary-progress-fill {
+        height: 100%;
+        background: var(--accent);
+        border-radius: 2px;
+        width: 0%;
+        transition: width 0.2s linear;
+      }
+      .summary-progress-text {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 10px;
+        color: var(--ink-faint);
+      }
+
+      .confirm-bar {
+        display: none;
+        align-items: center;
+        gap: 10px;
+        margin: 0 20px 12px;
+        padding: 8px 12px;
+        background: #fdf0ee;
+        border-left: 3px solid var(--danger);
+        border-radius: 0 4px 4px 0;
+        font-family: 'Lora', serif;
+        font-size: 13px;
+        color: var(--ink);
+      }
+      .confirm-bar.visible {
+        display: flex;
+      }
+
+      .hidden { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <div class="header">
+        <div class="header-left">
+          <div class="wordmark">wi<span>s</span>p</div>
+          <div class="status-pill" id="statusPill">
+            <div class="status-dot" id="statusDot"></div>
+            <span id="statusText">loading...</span>
+          </div>
+        </div>
+        <div class="header-right" id="headerRight">
+          <input type="text" class="search-box" id="searchBox" placeholder="Search..." />
+        </div>
+      </div>
+
+      <div class="error-banner" id="errorBanner"></div>
+
+      <div class="toolbar" id="toolbar">
+        <button class="btn-record" id="btnRecord" onclick="toggleRecording()" disabled>
+          <div class="rec-dot"></div>
+          <span id="btnLabel">Record</span>
+        </button>
+        <button class="btn-ghost" onclick="clearAll()">Clear</button>
+        <button class="btn-ghost" id="copyBtn" onclick="copyAll()">Copy</button>
+        <div class="toolbar-spacer"></div>
+        <div class="duration" id="duration">00:00</div>
+      </div>
+
+      <div class="notepad" id="notepad">
+        <!-- Meeting list view -->
+        <div class="meeting-list" id="meetingList"></div>
+
+        <!-- Live recording view -->
+        <div class="hidden" id="liveView">
+          <div class="session-header" style="margin-bottom:28px">
+            <div class="session-date" id="sessionDate"></div>
+            <div class="session-line"></div>
+          </div>
+          <div id="transcriptContent"></div>
+        </div>
+
+        <!-- Meeting detail view -->
+        <div class="hidden" id="detailView">
+          <div class="detail-header">
+            <button class="detail-back" onclick="showList()">&#8592; Back</button>
+            <div class="detail-title" id="detailTitle" contenteditable="true" onblur="saveTitle()"></div>
+            <div class="detail-date" id="detailDate"></div>
+            <button class="btn-ghost" id="btnGenerate" onclick="generateSummary()">Generate Summary</button>
+            <div class="summary-progress-wrap" id="summaryProgressWrap">
+              <div class="summary-progress-track">
+                <div class="summary-progress-fill" id="summaryProgressFill"></div>
+              </div>
+              <span class="summary-progress-text" id="summaryProgressText">Downloading model…</span>
+            </div>
+            <button class="btn-ghost" onclick="exportMarkdown()">Export MD</button>
+            <button class="btn-ghost" onclick="exportTxt()">Export TXT</button>
+            <button class="btn-ghost" onclick="exportJson()">Export JSON</button>
+            <button class="btn-ghost" id="btnDelete" onclick="confirmDelete()">Delete</button>
+          </div>
+
+          <div class="confirm-bar hidden" id="confirmBar">
+            <span>Delete this meeting?</span>
+            <button class="btn-ghost" onclick="cancelDelete()">Cancel</button>
+            <button class="btn-ghost" style="color:var(--danger)" onclick="doDelete()">Delete</button>
+          </div>
+
+          <div class="detail-section" id="summarySection">
+            <div class="detail-section-label" style="display:flex;justify-content:space-between;align-items:center">
+              <span>Summary</span>
+              <button class="btn-ghost" id="btnEditSummary" onclick="toggleEditSummary()" style="padding:3px 8px;font-size:9px">Edit</button>
+            </div>
+            <div class="detail-summary" id="detailSummary"></div>
+            <textarea class="search-box" id="editSummaryBox" style="display:none;width:100%;min-height:80px;resize:vertical;font-family:'Lora',serif;font-size:14px;line-height:1.8"></textarea>
+          </div>
+
+          <div class="detail-section" id="actionsSection">
+            <div class="detail-section-label" style="display:flex;justify-content:space-between;align-items:center">
+              <span>Action Items</span>
+              <button class="btn-ghost" id="btnEditActions" onclick="toggleEditActions()" style="padding:3px 8px;font-size:9px">Edit</button>
+            </div>
+            <ul class="detail-actions" id="detailActions"></ul>
+            <textarea class="search-box" id="editActionsBox" style="display:none;width:100%;min-height:80px;resize:vertical;font-family:'Lora',serif;font-size:14px;line-height:1.8"></textarea>
+          </div>
+
+          <div class="detail-section">
+            <div class="detail-section-label">Transcript</div>
+            <div class="detail-transcript" id="detailTranscript"></div>
+          </div>
+        </div>
       </div>
     </div>
-  </div>
 
-  <div class="error-banner" id="errorBanner"></div>
+    <script>
+      const { invoke } = window.__TAURI__.core;
+      const { listen } = window.__TAURI__.event;
 
-  <div class="toolbar">
-    <button class="btn-record" id="btnRecord" onclick="toggleRecording()" disabled>
-      <div class="rec-dot"></div>
-      <span id="btnLabel">Record</span>
-    </button>
-    <button class="btn-ghost" onclick="clearAll()">Clear</button>
-    <button class="btn-ghost" id="copyBtn" onclick="copyAll()">Copy</button>
-    <div class="toolbar-spacer"></div>
-    <div class="duration" id="duration">00:00</div>
-  </div>
+      let isRecording = false;
+      let allTranscripts = [];
+      let durationTimer = null;
+      let durationSeconds = 0;
+      let meetings = [];
+      let currentMeetingId = null;
+      let searchQuery = '';
 
-  <div class="notepad" id="notepad">
-    <div class="empty" id="emptyState">
-      <div class="empty-icon">✦</div>
-      <p>Press record to begin transcribing your meeting</p>
-    </div>
+      const btnRecord = document.getElementById('btnRecord');
+      const btnLabel = document.getElementById('btnLabel');
+      const statusPill = document.getElementById('statusPill');
+      const statusDot = document.getElementById('statusDot');
+      const statusText = document.getElementById('statusText');
+      const durationEl = document.getElementById('duration');
+      const errorBanner = document.getElementById('errorBanner');
+      const copyBtn = document.getElementById('copyBtn');
+      const notepad = document.getElementById('notepad');
+      const meetingList = document.getElementById('meetingList');
+      const liveView = document.getElementById('liveView');
+      const detailView = document.getElementById('detailView');
+      const transcriptContent = document.getElementById('transcriptContent');
+      const sessionDate = document.getElementById('sessionDate');
+      const searchBox = document.getElementById('searchBox');
+      const detailTitle = document.getElementById('detailTitle');
+      const detailDate = document.getElementById('detailDate');
+      const detailTranscript = document.getElementById('detailTranscript');
 
-    <div class="transcript-body" id="transcriptBody">
-      <div class="session-header">
-        <div class="session-date" id="sessionDate"></div>
-        <div class="session-line"></div>
-      </div>
-      <div id="transcriptContent"></div>
-    </div>
-  </div>
+      // ── Init ──
+      async function init() {
+        statusPill.classList.add('loading');
+        statusDot.classList.add('loading');
+        btnRecord.disabled = true;
 
-</div>
-<script>
-  const { invoke } = window.__TAURI__.core;
-  const { listen } = window.__TAURI__.event;
-
-  let isRecording = false;
-  let allTranscripts = [];
-  let durationTimer = null;
-  let durationSeconds = 0;
-
-  const btnRecord         = document.getElementById('btnRecord');
-  const btnLabel          = document.getElementById('btnLabel');
-  const statusPill        = document.getElementById('statusPill');
-  const statusDot         = document.getElementById('statusDot');
-  const statusText        = document.getElementById('statusText');
-  const emptyState        = document.getElementById('emptyState');
-  const transcriptBody    = document.getElementById('transcriptBody');
-  const transcriptContent = document.getElementById('transcriptContent');
-  const sessionDate       = document.getElementById('sessionDate');
-  const durationEl        = document.getElementById('duration');
-  const errorBanner       = document.getElementById('errorBanner');
-  const copyBtn           = document.getElementById('copyBtn');
-  const notepad           = document.getElementById('notepad');
-
-  // Poll until whisper model is ready
-  async function waitForModel() {
-    statusPill.classList.add('loading');
-    statusDot.classList.add('loading');
-    statusText.textContent = 'loading...';
-    btnRecord.disabled = true;
-
-    while (true) {
-      try {
-        const ready = await invoke('whisper_ready');
-        if (ready) break;
-      } catch(e) {}
-      await new Promise(r => setTimeout(r, 500));
-    }
-
-    statusPill.classList.remove('loading');
-    statusDot.classList.remove('loading');
-    statusText.textContent = 'ready';
-    btnRecord.disabled = false;
-  }
-  waitForModel();
-
-  async function toggleRecording() {
-    errorBanner.classList.remove('visible');
-    try {
-      isRecording = !isRecording;
-      await invoke('toggle_meeting_capture');
-
-      if (isRecording) {
-        btnRecord.classList.add('recording');
-        btnLabel.textContent = 'Stop';
-        statusPill.classList.add('recording');
-        statusDot.classList.add('live');
-        statusText.textContent = 'recording';
-
-        durationSeconds = 0;
-        durationEl.classList.add('visible');
-        durationEl.textContent = '00:00';
-        durationTimer = setInterval(() => {
-          durationSeconds++;
-          const m = String(Math.floor(durationSeconds / 60)).padStart(2, '0');
-          const s = String(durationSeconds % 60).padStart(2, '0');
-          durationEl.textContent = `${m}:${s}`;
-        }, 1000);
-
-        emptyState.style.display = 'none';
-        transcriptBody.classList.add('visible');
-        if (allTranscripts.length === 0) {
-          sessionDate.textContent = new Date().toLocaleDateString('en-GB', {
-            weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
-          });
+        while (true) {
+          try {
+            const ready = await invoke('whisper_ready');
+            if (ready) break;
+          } catch (e) {}
+          await new Promise(r => setTimeout(r, 500));
         }
 
-        addCursor();
-      } else {
-        stopRecordingUI();
+        statusPill.classList.remove('loading');
+        statusDot.classList.remove('loading');
+        statusText.textContent = 'ready';
+        btnRecord.disabled = false;
+
+        await loadMeetings();
       }
-    } catch(e) {
-      errorBanner.textContent = e.toString();
-      errorBanner.classList.add('visible');
-      isRecording = false;
-      stopRecordingUI();
-    }
-  }
+      init();
 
-  function stopRecordingUI() {
-    btnRecord.classList.remove('recording');
-    btnLabel.textContent = 'Record';
-    statusPill.classList.remove('recording');
-    statusDot.classList.remove('live');
-    statusText.textContent = 'ready';
-    clearInterval(durationTimer);
-    durationEl.classList.remove('visible');
-    removeCursor();
-  }
+      // ── Meeting List ──
+      async function loadMeetings() {
+        try {
+          meetings = await invoke('list_meetings');
+          renderMeetingList();
+        } catch (e) {
+          console.error('Failed to load meetings:', e);
+        }
+      }
 
-  function addCursor() {
-    removeCursor();
-    const c = document.createElement('span');
-    c.className = 'cursor';
-    c.id = 'liveCursor';
-    transcriptContent.appendChild(c);
-    notepad.scrollTop = notepad.scrollHeight;
-  }
+      function renderMeetingList() {
+        const filtered = searchQuery
+          ? meetings.filter(m =>
+              m.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+              m.transcript.toLowerCase().includes(searchQuery.toLowerCase())
+            )
+          : meetings;
 
-  function removeCursor() {
-    const c = document.getElementById('liveCursor');
-    if (c) c.remove();
-  }
+        if (filtered.length === 0) {
+          meetingList.innerHTML = `
+            <div class="empty">
+              <div class="empty-icon">&#10022;</div>
+              <p>${searchQuery ? 'No meetings match your search' : 'Press record to begin transcribing your meeting'}</p>
+            </div>
+          `;
+          return;
+        }
 
-  function addTranscript(text) {
-    allTranscripts.push(text);
-    removeCursor();
+        meetingList.innerHTML = filtered.map(m => `
+          <div class="meeting-item" onclick="showMeeting(${m.id})">
+            <div class="meeting-item-title">${escapeHtml(m.title || 'Untitled Meeting')}</div>
+            <div class="meeting-item-meta">
+              <span>${formatDate(m.started_at)}</span>
+              ${m.ended_at ? `<span>&middot;</span><span>${formatDuration(m.started_at, m.ended_at)}</span>` : '<span>&middot; In progress</span>'}
+            </div>
+            <div class="meeting-item-preview">${escapeHtml(m.transcript || '')}</div>
+          </div>
+        `).join('');
+      }
 
-    if (allTranscripts.length === 1) {
-      emptyState.style.display = 'none';
-      transcriptBody.classList.add('visible');
-      sessionDate.textContent = new Date().toLocaleDateString('en-GB', {
-        weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+      async function showMeeting(id) {
+        const m = meetings.find(x => x.id === id);
+        if (!m) return;
+        currentMeetingId = id;
+        cancelDelete();
+        detailTitle.textContent = m.title || 'Untitled Meeting';
+        detailDate.textContent = formatDate(m.started_at);
+        meetingList.classList.add('hidden');
+        liveView.classList.add('hidden');
+        detailView.classList.remove('hidden');
+
+        const summaryEl = document.getElementById('detailSummary');
+        const actionsEl = document.getElementById('detailActions');
+        const summarySection = document.getElementById('summarySection');
+        const actionsSection = document.getElementById('actionsSection');
+
+        const btnGen = document.getElementById('btnGenerate');
+        btnGen.textContent = m.summary ? 'Regenerate Summary' : 'Generate Summary';
+
+        // Reset edit states
+        editingSummary = false;
+        editingActions = false;
+        document.getElementById('detailSummary').style.display = 'block';
+        document.getElementById('editSummaryBox').style.display = 'none';
+        document.getElementById('btnEditSummary').textContent = 'Edit';
+        document.getElementById('detailActions').style.display = 'block';
+        document.getElementById('editActionsBox').style.display = 'none';
+        document.getElementById('btnEditActions').textContent = 'Edit';
+
+        if (m.summary) {
+          summaryEl.textContent = m.summary;
+          summarySection.classList.remove('hidden');
+        } else {
+          summaryEl.innerHTML = '<span class="detail-empty">No summary yet.</span>';
+          summarySection.classList.remove('hidden');
+        }
+
+        if (m.action_items) {
+          const items = m.action_items.split('\n').filter(x => x.trim());
+          if (items.length > 0) {
+            actionsEl.innerHTML = items.map(item => `<li>${escapeHtml(item)}</li>`).join('');
+            actionsSection.classList.remove('hidden');
+          } else {
+            actionsEl.innerHTML = '<span class="detail-empty">No action items yet.</span>';
+            actionsSection.classList.remove('hidden');
+          }
+        } else {
+          actionsEl.innerHTML = '<span class="detail-empty">No action items yet.</span>';
+          actionsSection.classList.remove('hidden');
+        }
+
+        try {
+          const segments = await invoke('get_meeting_segments', { id });
+          if (segments && segments.length > 0) {
+            renderDetailSegments(segments);
+          } else {
+            detailTranscript.textContent = m.transcript || '';
+          }
+        } catch (e) {
+          console.error('Failed to load segments:', e);
+          detailTranscript.textContent = m.transcript || '';
+        }
+      }
+
+      function renderDetailSegments(segments) {
+        detailTranscript.innerHTML = '';
+        let currentSpeaker = null;
+        let currentPara = null;
+
+        for (const [speaker, text] of segments) {
+          if (currentSpeaker !== speaker || !currentPara) {
+            const block = document.createElement('div');
+            block.style.marginBottom = '16px';
+
+            const label = document.createElement('div');
+            label.textContent = speaker;
+            label.style.fontFamily = "'JetBrains Mono', monospace";
+            label.style.fontSize = '10px';
+            label.style.letterSpacing = '0.05em';
+            label.style.textTransform = 'uppercase';
+            label.style.color = 'var(--accent)';
+            label.style.marginBottom = '4px';
+            block.appendChild(label);
+
+            currentPara = document.createElement('div');
+            currentPara.style.fontFamily = "'Lora', serif";
+            currentPara.style.fontSize = '14px';
+            currentPara.style.lineHeight = '1.9';
+            currentPara.style.color = 'var(--ink)';
+            block.appendChild(currentPara);
+
+            detailTranscript.appendChild(block);
+            currentSpeaker = speaker;
+          }
+
+          const span = document.createElement('span');
+          span.textContent = (currentPara.childNodes.length > 0 ? ' ' : '') + text;
+          currentPara.appendChild(span);
+        }
+      }
+
+      function showList() {
+        currentMeetingId = null;
+        detailView.classList.add('hidden');
+        liveView.classList.add('hidden');
+        meetingList.classList.remove('hidden');
+        cancelDelete();
+        loadMeetings();
+      }
+
+      function confirmDelete() {
+        if (!currentMeetingId) return;
+        const bar = document.getElementById('confirmBar');
+        bar.classList.add('visible');
+      }
+
+      function cancelDelete() {
+        const bar = document.getElementById('confirmBar');
+        bar.classList.remove('visible');
+      }
+
+      async function doDelete() {
+        if (!currentMeetingId) return;
+        const bar = document.getElementById('confirmBar');
+        bar.classList.remove('visible');
+        try {
+          await invoke('delete_meeting', { id: currentMeetingId });
+          showList();
+        } catch (e) {
+          errorBanner.textContent = e.toString();
+          errorBanner.classList.add('visible');
+        }
+      }
+
+      function exportMarkdown() {
+        const m = meetings.find(x => x.id === currentMeetingId);
+        if (!m) return;
+        const md = `# ${m.title || 'Untitled Meeting'}\n\n**Date:** ${formatDate(m.started_at)}\n\n${m.transcript || ''}\n`;
+        navigator.clipboard.writeText(md);
+        alert('Markdown copied to clipboard');
+      }
+
+      function exportTxt() {
+        const m = meetings.find(x => x.id === currentMeetingId);
+        if (!m) return;
+        navigator.clipboard.writeText(m.transcript || '');
+        alert('Plain text copied to clipboard');
+      }
+
+      async function generateSummary() {
+        if (!currentMeetingId) return;
+        const btn = document.getElementById('btnGenerate');
+        const progressWrap = document.getElementById('summaryProgressWrap');
+        const progressFill = document.getElementById('summaryProgressFill');
+        const progressText = document.getElementById('summaryProgressText');
+        btn.disabled = true;
+        btn.textContent = 'Generating…';
+        errorBanner.classList.remove('visible');
+        try {
+          const result = await invoke('generate_summary', { id: currentMeetingId });
+          if (result.status === 'downloading') {
+            btn.style.display = 'none';
+            progressWrap.classList.add('active');
+            progressFill.style.width = '0%';
+            progressText.textContent = 'Downloading model (~0.7 GB)…';
+            return;
+          }
+          if (result.status === 'done') {
+            const summaryEl = document.getElementById('detailSummary');
+            const actionsEl = document.getElementById('detailActions');
+            summaryEl.textContent = result.summary || 'No summary generated.';
+            if (result.action_items) {
+              const items = result.action_items.split('\n').filter(x => x.trim());
+              actionsEl.innerHTML = items.map(item => `<li>${escapeHtml(item)}</li>`).join('');
+            }
+            // Update local meeting cache
+            const m = meetings.find(x => x.id === currentMeetingId);
+            if (m) {
+              m.summary = result.summary;
+              m.action_items = result.action_items;
+            }
+            btn.textContent = 'Regenerate Summary';
+          }
+        } catch (e) {
+          errorBanner.textContent = e.toString();
+          errorBanner.classList.add('visible');
+          btn.textContent = 'Generate Summary';
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      // ── Inline editing ──
+      async function saveTitle() {
+        if (!currentMeetingId) return;
+        const title = detailTitle.textContent.trim();
+        if (!title) return;
+        try {
+          await invoke('update_meeting_title', { id: currentMeetingId, title });
+          const m = meetings.find(x => x.id === currentMeetingId);
+          if (m) m.title = title;
+        } catch (e) {
+          console.error('saveTitle failed:', e);
+        }
+      }
+
+      let editingSummary = false;
+      async function toggleEditSummary() {
+        const display = document.getElementById('detailSummary');
+        const editor = document.getElementById('editSummaryBox');
+        const btn = document.getElementById('btnEditSummary');
+        if (!editingSummary) {
+          editor.value = display.textContent === 'No summary yet.' ? '' : display.textContent;
+          display.style.display = 'none';
+          editor.style.display = 'block';
+          btn.textContent = 'Save';
+          editingSummary = true;
+        } else {
+          const text = editor.value.trim();
+          display.textContent = text || 'No summary yet.';
+          display.style.display = 'block';
+          editor.style.display = 'none';
+          btn.textContent = 'Edit';
+          editingSummary = false;
+          if (currentMeetingId) {
+            const m = meetings.find(x => x.id === currentMeetingId);
+            const actions = m ? (m.action_items || '') : '';
+            try {
+              await invoke('update_meeting_summary', { id: currentMeetingId, summary: text, actionItems: actions });
+              if (m) m.summary = text;
+            } catch (e) {
+              console.error('saveSummary failed:', e);
+            }
+          }
+        }
+      }
+
+      let editingActions = false;
+      async function toggleEditActions() {
+        const display = document.getElementById('detailActions');
+        const editor = document.getElementById('editActionsBox');
+        const btn = document.getElementById('btnEditActions');
+        if (!editingActions) {
+          const items = Array.from(display.querySelectorAll('li')).map(li => li.textContent);
+          editor.value = items.join('\n');
+          display.style.display = 'none';
+          editor.style.display = 'block';
+          btn.textContent = 'Save';
+          editingActions = true;
+        } else {
+          const text = editor.value.trim();
+          const items = text.split('\n').filter(x => x.trim());
+          display.innerHTML = items.map(item => `<li>${escapeHtml(item)}</li>`).join('');
+          if (items.length === 0) display.innerHTML = '<span class="detail-empty">No action items yet.</span>';
+          display.style.display = 'block';
+          editor.style.display = 'none';
+          btn.textContent = 'Edit';
+          editingActions = false;
+          if (currentMeetingId) {
+            const m = meetings.find(x => x.id === currentMeetingId);
+            const summary = m ? (m.summary || '') : '';
+            try {
+              await invoke('update_meeting_summary', { id: currentMeetingId, summary, actionItems: text });
+              if (m) m.action_items = text;
+            } catch (e) {
+              console.error('saveActions failed:', e);
+            }
+          }
+        }
+      }
+
+      function exportJson() {
+        const m = meetings.find(x => x.id === currentMeetingId);
+        if (!m) return;
+        const payload = {
+          id: m.id,
+          title: m.title,
+          started_at: m.started_at,
+          ended_at: m.ended_at,
+          transcript: m.transcript,
+          summary: m.summary,
+          action_items: m.action_items,
+        };
+        navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
+        alert('JSON copied to clipboard');
+      }
+
+      // ── Search ──
+      searchBox.addEventListener('input', e => {
+        searchQuery = e.target.value.trim();
+        renderMeetingList();
       });
-    }
 
-    let para = document.getElementById('flowPara');
-    if (!para) {
-      para = document.createElement('p');
-      para.id = 'flowPara';
-      transcriptContent.appendChild(para);
-    }
+      // ── Recording ──
+      async function toggleRecording() {
+        errorBanner.classList.remove('visible');
+        try {
+          isRecording = !isRecording;
+          await invoke('toggle_meeting_capture');
 
-    const span = document.createElement('span');
-    span.textContent = (para.childNodes.length > 0 ? ' ' : '') + text;
-    para.appendChild(span);
+          if (isRecording) {
+            btnRecord.classList.add('recording');
+            btnLabel.textContent = 'Stop';
+            statusPill.classList.add('recording');
+            statusDot.classList.add('live');
+            statusText.textContent = 'recording';
 
-    if (isRecording) addCursor();
-    notepad.scrollTop = notepad.scrollHeight;
-  }
+            durationSeconds = 0;
+            durationEl.classList.add('visible');
+            durationEl.textContent = '00:00';
+            durationTimer = setInterval(() => {
+              durationSeconds++;
+              const m = String(Math.floor(durationSeconds / 60)).padStart(2, '0');
+              const s = String(durationSeconds % 60).padStart(2, '0');
+              durationEl.textContent = `${m}:${s}`;
+            }, 1000);
 
-  function clearAll() {
-    allTranscripts = [];
-    transcriptContent.innerHTML = '';
-    transcriptBody.classList.remove('visible');
-    emptyState.style.display = '';
-    removeCursor();
-  }
+            allTranscripts = [];
+            transcriptContent.innerHTML = '';
+            meetingList.classList.add('hidden');
+            detailView.classList.add('hidden');
+            liveView.classList.remove('hidden');
+            sessionDate.textContent = new Date().toLocaleDateString('en-GB', {
+              weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+            });
+            addCursor();
+          } else {
+            stopRecordingUI();
+            showList();
+          }
+        } catch (e) {
+          errorBanner.textContent = e.toString();
+          errorBanner.classList.add('visible');
+          isRecording = false;
+          stopRecordingUI();
+        }
+      }
 
-  function copyAll() {
-    navigator.clipboard.writeText(allTranscripts.join(' '));
-    copyBtn.textContent = 'Copied';
-    setTimeout(() => copyBtn.textContent = 'Copy', 2000);
-  }
+      function stopRecordingUI() {
+        btnRecord.classList.remove('recording');
+        btnLabel.textContent = 'Record';
+        statusPill.classList.remove('recording');
+        statusDot.classList.remove('live');
+        statusText.textContent = 'ready';
+        clearInterval(durationTimer);
+        durationEl.classList.remove('visible');
+        removeCursor();
+      }
 
-  listen('meeting-transcription', (e) => {
-    if (e.payload && e.payload.trim()) addTranscript(e.payload.trim());
-  });
+      function addCursor() {
+        removeCursor();
+        const c = document.createElement('span');
+        c.className = 'cursor';
+        c.id = 'liveCursor';
+        transcriptContent.appendChild(c);
+        notepad.scrollTop = notepad.scrollHeight;
+      }
 
-  listen('meeting-result', (e) => {
-    if (e.payload && e.payload.trim()) addTranscript(e.payload.trim());
-  });
-</script>
-</body>
+      function removeCursor() {
+        const c = document.getElementById('liveCursor');
+        if (c) c.remove();
+      }
+
+      function addTranscript(text, speaker) {
+        allTranscripts.push(text);
+        removeCursor();
+
+        let currentSpeaker = null;
+        let currentPara = null;
+        const children = transcriptContent.children;
+        if (children.length > 0) {
+          const last = children[children.length - 1];
+          if (last.dataset.speaker) {
+            currentSpeaker = last.dataset.speaker;
+            currentPara = last.querySelector('.segment-text');
+          }
+        }
+
+        if (currentSpeaker !== speaker || !currentPara) {
+          const block = document.createElement('div');
+          block.dataset.speaker = speaker;
+          block.style.marginBottom = '16px';
+
+          const label = document.createElement('div');
+          label.textContent = speaker;
+          label.style.fontFamily = "'JetBrains Mono', monospace";
+          label.style.fontSize = '10px';
+          label.style.letterSpacing = '0.05em';
+          label.style.textTransform = 'uppercase';
+          label.style.color = 'var(--accent)';
+          label.style.marginBottom = '4px';
+          block.appendChild(label);
+
+          currentPara = document.createElement('div');
+          currentPara.className = 'segment-text';
+          currentPara.style.fontFamily = "'Lora', serif";
+          currentPara.style.fontSize = '14px';
+          currentPara.style.lineHeight = '1.9';
+          currentPara.style.color = 'var(--ink)';
+          block.appendChild(currentPara);
+
+          transcriptContent.appendChild(block);
+        }
+
+        const span = document.createElement('span');
+        span.textContent = (currentPara.childNodes.length > 0 ? ' ' : '') + text;
+        currentPara.appendChild(span);
+
+        if (isRecording) addCursor();
+        notepad.scrollTop = notepad.scrollHeight;
+      }
+
+      function clearAll() {
+        allTranscripts = [];
+        transcriptContent.innerHTML = '';
+      }
+
+      function copyAll() {
+        navigator.clipboard.writeText(allTranscripts.join(' '));
+        copyBtn.textContent = 'Copied';
+        setTimeout(() => (copyBtn.textContent = 'Copy'), 2000);
+      }
+
+      listen('meeting-transcription', e => {
+        const p = e.payload;
+        if (typeof p === 'object' && p.text && p.text.trim()) {
+          addTranscript(p.text.trim(), p.speaker || 'Speaker');
+        } else if (typeof p === 'string' && p.trim()) {
+          addTranscript(p.trim(), 'Speaker');
+        }
+      });
+
+      listen('meeting-result', e => {
+        const p = e.payload;
+        if (typeof p === 'string' && p.trim()) {
+          addTranscript(p.trim(), 'Speaker');
+        }
+      });
+
+      listen('summary-model-download-progress', e => {
+        const { percent } = e.payload;
+        const fill = document.getElementById('summaryProgressFill');
+        const text = document.getElementById('summaryProgressText');
+        if (fill) fill.style.width = percent.toFixed(1) + '%';
+        if (text) text.textContent = `Downloading model… ${percent.toFixed(0)}%`;
+      });
+
+      listen('summary-model-download-complete', () => {
+        const btn = document.getElementById('btnGenerate');
+        const progressWrap = document.getElementById('summaryProgressWrap');
+        if (progressWrap) progressWrap.classList.remove('active');
+        if (btn) {
+          btn.style.display = 'inline-block';
+          btn.textContent = 'Generate Summary';
+          btn.disabled = false;
+        }
+      });
+
+      // ── Helpers ──
+      function escapeHtml(text) {
+        if (!text) return '';
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+      }
+
+      function formatDate(iso) {
+        if (!iso) return '';
+        const d = new Date(iso);
+        return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+      }
+
+      function formatDuration(start, end) {
+        if (!start || !end) return '';
+        const s = new Date(start);
+        const e = new Date(end);
+        const mins = Math.round((e - s) / 60000);
+        if (mins < 1) return '<1 min';
+        if (mins === 1) return '1 min';
+        return `${mins} mins`;
+      }
+    </script>
+  </body>
 </html>

@@ -1,0 +1,49 @@
+{
+  "env": {
+    "browser": true,
+    "es2022": true
+  },
+  "extends": ["eslint:recommended"],
+  "parserOptions": {
+    "ecmaVersion": 2022,
+    "sourceType": "script"
+  },
+  "globals": {
+    "__TAURI__": "readonly",
+    "window": "readonly",
+    "document": "readonly",
+    "console": "readonly",
+    "setTimeout": "readonly",
+    "setInterval": "readonly",
+    "clearTimeout": "readonly",
+    "clearInterval": "readonly",
+    "fetch": "readonly",
+    "navigator": "readonly",
+    "localStorage": "readonly",
+    "MutationObserver": "readonly"
+  },
+  "rules": {
+    "no-var": "error",
+    "prefer-const": "warn",
+    "eqeqeq": ["error", "always", { "null": "ignore" }],
+    "no-console": "warn",
+    "no-unused-vars": ["warn", { "args": "none", "varsIgnorePattern": "^_" }],
+    "consistent-return": "warn",
+    "curly": ["error", "multi-line"],
+    "no-throw-literal": "error",
+    "prefer-template": "warn",
+    "object-shorthand": "warn"
+  },
+  "overrides": [
+    {
+      "files": ["*.html"],
+      "plugins": ["html"],
+      "settings": {
+        "html/html-extensions": [".html"],
+        "html/indent": "+2",
+        "html/report-bad-indent": "warn"
+      }
+    }
+  ],
+  "ignorePatterns": ["node_modules/", "dist/", "src-tauri/target/"]
+}
