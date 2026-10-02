@@ -25,9 +25,21 @@
   "rules": {
     "no-var": "error",
     "prefer-const": "warn",
-    "eqeqeq": ["error", "always", { "null": "ignore" }],
+    "eqeqeq": [
+      "error",
+      "always",
+      {
+        "null": "ignore"
+      }
+    ],
     "no-console": "warn",
-    "no-unused-vars": ["warn", { "args": "none", "varsIgnorePattern": "^_" }],
+    "no-unused-vars": [
+      "warn",
+      {
+        "args": "none",
+        "varsIgnorePattern": "^_"
+      }
+    ],
     "consistent-return": "warn",
     "curly": ["error", "multi-line"],
     "no-throw-literal": "error",
@@ -42,6 +54,12 @@
         "html/html-extensions": [".html"],
         "html/indent": "+2",
         "html/report-bad-indent": "warn"
+      }
+    },
+    {
+      "files": ["src/**/*.js"],
+      "parserOptions": {
+        "sourceType": "module"
       }
     }
   ],

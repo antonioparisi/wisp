@@ -27,7 +27,7 @@ set -e
 
 # Your Developer ID certificate name. Find it with:
 #   security find-identity -v -p codesigning
-DEV_ID="Developer ID Application: Your Name (TEAM_ID)"
+DEV_ID="Apple Development: ant.parisi@gmail.com (QQS65Z9HLX)"
 
 # Your Apple Team ID (10 characters). Find it at:
 #   https://developer.apple.com/account#MembershipDetailsCard

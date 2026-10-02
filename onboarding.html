@@ -8,6 +8,7 @@
       href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&family=JetBrains+Mono:wght@400;500&display=swap"
       rel="stylesheet"
     />
+    <script type="module" src="/src/analytics.js"></script>
     <style>
       :root {
         --paper: #f7f4ef;
@@ -423,13 +424,14 @@
       <div class="steps">
         <!-- Step 0: Download -->
         <div class="step active" id="step-0">
-          <div class="step-eyebrow">Step 1 of 3</div>
-          <div class="step-title">Downloading <span>AI model</span></div>
+          <div class="step-eyebrow">Step 1 of 2</div>
+          <div class="step-title">Downloading <span>AI models</span></div>
           <div class="step-body">
-            Wisp transcribes entirely on your device — your voice never touches a server. This is a
-            one-time download of about 1.6 GB.
+            Wisp transcribes and summarizes entirely on your device — your voice never touches a
+            server. This is a one-time download of about 2.3 GB.
           </div>
 
+          <!-- Whisper download -->
           <div class="download-box">
             <div class="download-label">
               <span class="download-name" id="dlName">Transcription model</span>
@@ -448,64 +450,23 @@
               Core ML compile — runs once after download
             </div>
           </div>
+
+          <!-- LLM download -->
+          <div class="download-box" id="llmBox" style="margin-top: 10px">
+            <div class="download-label">
+              <span class="download-name" id="llmName">Summary model</span>
+              <span class="download-size" id="llmSize">—</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill indeterminate" id="llmProgressFill"></div>
+            </div>
+            <div class="download-status" id="llmStatus">Waiting…</div>
+          </div>
         </div>
 
-        <!-- Step 1: Permissions -->
+        <!-- Step 1: Done -->
         <div class="step" id="step-1">
-          <div class="step-eyebrow">Step 2 of 3</div>
-          <div class="step-title">Grant <span>permissions</span></div>
-          <div class="step-body">
-            Wisp needs a few permissions to work. Click each button to open System Settings and
-            enable Wisp.
-          </div>
-
-          <div class="perm-row" id="rowMic">
-            <div class="perm-icon">🎙️</div>
-            <div class="perm-info">
-              <div class="perm-name">Microphone</div>
-              <div class="perm-desc">For dictation recording</div>
-            </div>
-            <button class="perm-btn" id="btnMic" onclick="openPref('mic')">Open Settings</button>
-          </div>
-
-          <div class="perm-row" id="rowAcc">
-            <div class="perm-icon">♿</div>
-            <div class="perm-info">
-              <div class="perm-name">Accessibility</div>
-              <div class="perm-desc">To type transcribed text</div>
-            </div>
-            <button class="perm-btn" id="btnAcc" onclick="requestAccessibility()">
-              Open Settings
-            </button>
-          </div>
-          <div class="perm-hint" id="hintAcc">
-            In System Settings, click the <strong>+</strong> button below the list and select
-            <strong>Wisp</strong>.
-          </div>
-
-          <div class="perm-row" id="rowScr">
-            <div class="perm-icon">🖥️</div>
-            <div class="perm-info">
-              <div class="perm-name">Screen Recording</div>
-              <div class="perm-desc">For meeting audio capture</div>
-            </div>
-            <button class="perm-btn" id="btnScr" onclick="requestScreenRecording()">
-              Open Settings
-            </button>
-          </div>
-          <div class="perm-hint" id="hintScr">
-            In System Settings, find <strong>Wisp</strong> in the list and turn it
-            <strong>on</strong>.
-          </div>
-
-          <div class="step-body" style="font-size: 11px; color: var(--ink-faint); margin-top: 8px">
-            macOS may ask you to restart Wisp after granting Accessibility or Screen Recording.
-          </div>
-        </div>
-
-        <!-- Step 2: Done -->
-        <div class="step" id="step-2">
-          <div class="step-eyebrow">Step 3 of 3</div>
+          <div class="step-eyebrow">Step 2 of 2</div>
           <div class="step-title">You're <span>ready</span></div>
           <div class="step-body">
             Hold <strong>⇧ ⌥ D</strong> to start recording.<br />
@@ -519,7 +480,6 @@
         <div class="step-dots">
           <div class="dot active" id="dot-0"></div>
           <div class="dot" id="dot-1"></div>
-          <div class="dot" id="dot-2"></div>
         </div>
         <button class="btn-next" id="btnNext" disabled>Continue</button>
       </div>
@@ -531,6 +491,8 @@
       let currentStep = 0;
       let downloadDone = false;
       let compileDone = false;
+      let llmDownloadDone = false;
+      let compileTimer = null;
 
       // ── Download events ───────────────────────────────────────────────────────────
 
@@ -559,7 +521,8 @@
       });
 
       listen('download-progress', e => {
-        const { downloaded, total, percent } = e.payload;
+        const { downloaded = 0, total = 0 } = e.payload || {};
+        const percent = Number(e.payload && e.payload.percent) || 0;
         const fill = document.getElementById('progressFill');
         fill.classList.remove('indeterminate');
         fill.style.width = `${percent.toFixed(1)}%`;
@@ -575,6 +538,10 @@
       });
 
       listen('download-complete', () => {
+        markWhisperDownloaded();
+      });
+
+      function markWhisperDownloaded() {
         const fill = document.getElementById('progressFill');
         fill.classList.remove('indeterminate');
         fill.style.width = '100%';
@@ -584,9 +551,10 @@
         status.className = 'download-status done';
         status.textContent = '✓ Download complete';
 
+        removeRetryButton();
         downloadDone = true;
         startCompileWatch();
-      });
+      }
 
       listen('download-error', e => {
         const status = document.getElementById('dlStatus');
@@ -596,6 +564,7 @@
       });
 
       listen('model-load-error', e => {
+        stopCompileWatch();
         const status = document.getElementById('dlStatus');
         status.className = 'download-status error';
         status.textContent = `✗ Model failed to load: ${e.payload}`;
@@ -605,9 +574,63 @@
         document.getElementById('compileText').textContent = 'Model loading failed';
       });
 
+      // ── LLM download events ───────────────────────────────────────────────────────
+
+      listen('summary-model-download-progress', e => {
+        const { downloaded = 0, total = 0 } = e.payload || {};
+        const percent = Number(e.payload && e.payload.percent) || 0;
+        const fill = document.getElementById('llmProgressFill');
+        fill.classList.remove('indeterminate');
+        fill.style.width = `${percent.toFixed(1)}%`;
+
+        const fmt = bytes =>
+          bytes >= 1e9 ? `${(bytes / 1e9).toFixed(2)} GB` : `${(bytes / 1e6).toFixed(0)} MB`;
+
+        const tot = total > 0 ? fmt(total) : '?';
+        document.getElementById('llmSize').textContent = tot;
+        document.getElementById('llmStatus').textContent =
+          `${fmt(downloaded)} / ${tot}  (${percent.toFixed(0)}%)`;
+      });
+
+      listen('summary-model-download-complete', () => {
+        markLlmDownloaded();
+      });
+
+      listen('summary-model-download-error', e => {
+        const status = document.getElementById('llmStatus');
+        status.className = 'download-status error';
+        status.textContent = `✗ ${e.payload}`;
+        showRetryButton();
+      });
+
+      function markLlmDownloaded() {
+        const fill = document.getElementById('llmProgressFill');
+        fill.classList.remove('indeterminate');
+        fill.style.width = '100%';
+        document.getElementById('llmName').textContent = 'Summary model';
+
+        const status = document.getElementById('llmStatus');
+        status.className = 'download-status done';
+        status.textContent = '✓ Download complete';
+
+        llmDownloadDone = true;
+        updateContinueButton();
+      }
+
+      function removeRetryButton() {
+        const btn = document.querySelector('.download-box .retry-btn');
+        if (btn) btn.remove();
+      }
+
       function showRetryButton() {
         const box = document.querySelector('.download-box');
-        if (box.querySelector('.retry-btn')) return;
+        const existing = box.querySelector('.retry-btn');
+        if (existing) {
+          // A previous retry failed again — make the button usable instead of stuck on "Retrying…".
+          existing.textContent = 'Retry';
+          existing.disabled = false;
+          return;
+        }
         const btn = document.createElement('button');
         btn.className = 'perm-btn retry-btn';
         btn.textContent = 'Retry';
@@ -615,17 +638,48 @@
         btn.onclick = () => {
           btn.textContent = 'Retrying…';
           btn.disabled = true;
+          // retry_download deletes and re-fetches BOTH models, so reset all progress state.
+          stopCompileWatch();
+          downloadDone = false;
+          compileDone = false;
+          llmDownloadDone = false;
+          document.getElementById('btnNext').disabled = true;
           document.getElementById('dlStatus').className = 'download-status';
           document.getElementById('dlStatus').textContent = 'Connecting…';
           document.getElementById('progressFill').className = 'progress-fill indeterminate';
-          invoke('retry_download').catch(() => {});
+          document.getElementById('progressFill').style.width = '';
+          const compileBox = document.getElementById('compileBox');
+          compileBox.classList.remove('active', 'done');
+          document.getElementById('compileText').textContent =
+            'Core ML compile — runs once after download';
+          document.getElementById('llmStatus').className = 'download-status';
+          document.getElementById('llmStatus').textContent = 'Waiting…';
+          document.getElementById('llmProgressFill').className = 'progress-fill indeterminate';
+          document.getElementById('llmProgressFill').style.width = '';
+          invoke('retry_download').catch(err => {
+            const status = document.getElementById('dlStatus');
+            status.className = 'download-status error';
+            status.textContent = `✗ ${err}`;
+            showRetryButton();
+          });
         };
         box.appendChild(btn);
       }
 
       // ── Compile watch ─────────────────────────────────────────────────────────────
 
+      function stopCompileWatch() {
+        if (compileTimer) {
+          clearInterval(compileTimer);
+          compileTimer = null;
+        }
+      }
+
       function startCompileWatch() {
+        // download-complete can fire more than once (e.g. files already present + retry);
+        // never run two pollers at the same time.
+        stopCompileWatch();
+        if (compileDone) return;
         const box = document.getElementById('compileBox');
         const text = document.getElementById('compileText');
         box.classList.add('active');
@@ -635,61 +689,55 @@
         const maxAttempts = 300; // ~4 minutes safety cap
 
         // Poll whisper_ready
+        let checking = false;
         const timer = setInterval(async () => {
+          if (checking) return;
           attempts++;
           if (attempts > maxAttempts) {
-            clearInterval(timer);
+            stopCompileWatch();
             box.classList.remove('active');
             text.textContent = 'Model loading timed out. Please restart the app.';
             showRetryButton();
             return;
           }
+          checking = true;
           try {
             const ready = await invoke('whisper_ready');
-            if (ready) {
-              clearInterval(timer);
+            if (ready && compileTimer === timer) {
+              stopCompileWatch();
               box.classList.add('done');
               text.textContent = '✓ Neural Engine ready';
               compileDone = true;
-              document.getElementById('btnNext').disabled = false;
+              updateContinueButton();
             }
           } catch (e) {
             // compilation check will retry
+          } finally {
+            checking = false;
           }
         }, 800);
+        compileTimer = timer;
       }
 
-      // If model was already downloaded before this run
+      function updateContinueButton() {
+        const btn = document.getElementById('btnNext');
+        if (downloadDone && compileDone && llmDownloadDone) {
+          btn.disabled = false;
+        }
+      }
+
+      // If models were already downloaded before this run
       async function checkAlreadyDownloaded() {
         try {
           const downloaded = await invoke('model_downloaded');
           console.log('model_downloaded:', downloaded);
           if (!downloaded) return; // needs downloading, stay on step 0
 
-          // Model already on disk — skip step 0 entirely, go to permissions.
-          // Whisper will finish loading in the background; we don't block on it here.
-          skipToPermissions();
+          // Models already on disk — skip to ready screen
+          skipToReady();
         } catch (e) {
           console.error('checkAlreadyDownloaded error:', e);
         }
-      }
-
-      function skipToPermissions() {
-        // Hide step 0, jump straight to step 1
-        document.getElementById('step-0').classList.remove('active');
-        currentStep = 1;
-        document.getElementById('step-1').classList.add('active');
-        document.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('active', i === 1));
-        const btn = document.getElementById('btnNext');
-        btn.disabled = false;
-        btn.textContent = 'Continue';
-        startPermPolling();
-        invoke('request_microphone')
-          .then(granted => {
-            if (granted) markGranted('mic');
-          })
-          .catch(() => {});
-        resizeToStep(1);
       }
 
       async function init() {
@@ -700,20 +748,21 @@
           if (step === 'done') {
             // Shouldn't normally show, but hide just in case
             const { getCurrentWindow } = window.__TAURI__.window;
-            getCurrentWindow().hide();
+            getCurrentWindow()
+              .hide()
+              .catch(() => {});
             return;
           } else if (step === 'ready') {
-            // Models downloaded + permissions granted — show "how to use" screen
+            // Models downloaded — show "how to use" screen
             skipToReady();
-            return;
-          } else if (step === 'permissions') {
-            // Models ready, just need permissions
-            skipToPermissions();
             return;
           } else {
             // step === 'download' — need to download models
             await checkAlreadyDownloaded();
             if (currentStep === 0) {
+              // Only the missing model(s) get downloaded by frontend_ready; a model that is
+              // already on disk emits no events, so mark it done here or Continue never enables.
+              await markAlreadyPresentModels();
               invoke('frontend_ready').catch(() => {});
             }
           }
@@ -724,15 +773,25 @@
         resizeToStep(currentStep);
       }
 
+      async function markAlreadyPresentModels() {
+        try {
+          const status = await invoke('get_ai_model_status');
+          if (status && status.whisper_ready && !downloadDone) markWhisperDownloaded();
+          if (status && status.summary_ready && !llmDownloadDone) markLlmDownloaded();
+        } catch (e) {
+          // events from frontend_ready will drive the UI instead
+        }
+      }
+
       function skipToReady() {
         document.getElementById(`step-${currentStep}`).classList.remove('active');
-        currentStep = 2;
-        document.getElementById('step-2').classList.add('active');
-        document.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('active', i === 2));
+        currentStep = 1;
+        document.getElementById('step-1').classList.add('active');
+        document.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('active', i === 1));
         const btn = document.getElementById('btnNext');
         btn.disabled = false;
         btn.textContent = 'Finish';
-        resizeToStep(2);
+        resizeToStep(1);
       }
 
       init();
@@ -773,7 +832,7 @@
       }
 
       function next() {
-        if (currentStep === 0 && (!downloadDone || !compileDone)) return;
+        if (currentStep === 0 && (!downloadDone || !compileDone || !llmDownloadDone)) return;
 
         const cur = document.getElementById(`step-${currentStep}`);
         cur.classList.add('exit');
@@ -792,20 +851,6 @@
         const btn = document.getElementById('btnNext');
         if (currentStep === 1) {
           btn.disabled = false;
-          btn.textContent = 'Continue';
-          startPermPolling();
-          // Trigger mic permission prompt immediately on entering this step
-          invoke('request_microphone')
-            .then(granted => {
-              if (granted) markGranted('mic');
-              else sessionStorage.removeItem('mic_opened'); // reset so row stays actionable
-            })
-            .catch(() => {});
-        } else if (currentStep === 2) {
-          stopPermPolling();
-          // Mark permissions as complete so app restarts land on the ready screen
-          invoke('complete_permissions').catch(() => {});
-          btn.disabled = false;
           btn.textContent = 'Finish';
         }
 
@@ -813,137 +858,28 @@
       }
 
       document.getElementById('btnNext').addEventListener('click', async () => {
-        if (currentStep === 2) {
-          await invoke('complete_onboarding');
+        if (currentStep === 1) {
+          const btn = document.getElementById('btnNext');
+          btn.disabled = true;
           try {
-            // Tauri v2 window API
+            await invoke('complete_onboarding');
+          } catch (e) {
+            console.error('complete_onboarding failed:', e);
+            btn.disabled = false;
+            return;
+          }
+          try {
             const win = window.__TAURI__.window.getCurrentWindow
               ? window.__TAURI__.window.getCurrentWindow()
               : new window.__TAURI__.window.WebviewWindow('onboarding');
             await win.hide();
           } catch (e) {
-            // Fallback: close via invoke
             await invoke('close_onboarding').catch(() => {});
           }
           return;
         }
         next();
       });
-
-      // ── Permissions ───────────────────────────────────────────────────────────────
-
-      const PREF_URLS = {
-        mic: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone',
-        acc: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility',
-        scr: 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture',
-      };
-
-      async function openPref(key) {
-        await invoke('open_system_pref', { url: PREF_URLS[key] });
-        sessionStorage.setItem(`${key}_opened`, '1');
-        const map = { mic: 'btnMic', acc: 'btnAcc', scr: 'btnScr' };
-        const btn = document.getElementById(map[key]);
-        btn.textContent = '✓ Opened';
-        btn.className = 'perm-btn granted';
-        setTimeout(checkPermissions, 1500);
-      }
-
-      async function requestAccessibility() {
-        const btn = document.getElementById('btnAcc');
-        const hint = document.getElementById('hintAcc');
-        btn.textContent = 'Waiting…';
-        btn.disabled = true;
-        if (hint) hint.classList.add('visible');
-        // Open System Settings immediately — most reliable path for unsigned builds
-        try {
-          await invoke('open_system_pref', { url: PREF_URLS['acc'] });
-        } catch (e) {
-          console.warn('open_system_pref failed:', e);
-        }
-        // Also try native dialog in background (works for signed builds)
-        try {
-          await invoke('request_accessibility_access');
-        } catch (e) {
-          console.warn('request_accessibility_access failed:', e);
-        }
-        setTimeout(() => {
-          btn.disabled = false;
-          checkPermissions();
-        }, 1500);
-      }
-
-      async function requestScreenRecording() {
-        const btn = document.getElementById('btnScr');
-        const hint = document.getElementById('hintScr');
-        btn.textContent = 'Waiting…';
-        btn.disabled = true;
-        if (hint) hint.classList.add('visible');
-        // Open System Settings immediately — most reliable path for unsigned builds
-        try {
-          await invoke('open_system_pref', { url: PREF_URLS['scr'] });
-        } catch (e) {
-          console.warn('open_system_pref failed:', e);
-        }
-        // Also try native dialog in background (works for signed builds)
-        try {
-          await invoke('request_screen_recording_access');
-        } catch (e) {
-          console.warn('request_screen_recording_access failed:', e);
-        }
-        setTimeout(() => {
-          btn.disabled = false;
-          checkPermissions();
-        }, 1500);
-      }
-
-      async function checkPermissions() {
-        try {
-          const perms = await invoke('check_permissions');
-          if (perms.accessibility) {
-            markGranted('acc');
-            const hint = document.getElementById('hintAcc');
-            if (hint) hint.classList.remove('visible');
-          }
-          if (perms.screen_recording) {
-            markGranted('scr');
-            const hint = document.getElementById('hintScr');
-            if (hint) hint.classList.remove('visible');
-          }
-
-          // Microphone: no silent API, track if user opened settings
-          if (sessionStorage.getItem('mic_opened')) {
-            const btn = document.getElementById('btnMic');
-            if (!btn.classList.contains('granted')) {
-              btn.textContent = '✓ Opened';
-              btn.className = 'perm-btn granted';
-            }
-          }
-        } catch (e) {
-          console.warn('checkPermissions failed:', e);
-        }
-      }
-
-      function markGranted(key) {
-        const map = { mic: 'btnMic', acc: 'btnAcc', scr: 'btnScr' };
-        const btn = document.getElementById(map[key]);
-        if (btn) {
-          btn.textContent = '✓ Granted';
-          btn.className = 'perm-btn granted';
-        }
-      }
-
-      // Check on step entry and poll while on permissions step
-      let permPollTimer = null;
-      function startPermPolling() {
-        checkPermissions();
-        permPollTimer = setInterval(checkPermissions, 2000);
-      }
-      function stopPermPolling() {
-        if (permPollTimer) {
-          clearInterval(permPollTimer);
-          permPollTimer = null;
-        }
-      }
     </script>
   </body>
 </html>

@@ -8,6 +8,7 @@
       href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&family=JetBrains+Mono:wght@400;500&display=swap"
       rel="stylesheet"
     />
+    <script type="module" src="/src/analytics.js"></script>
     <style>
       :root {
         --paper: #f7f4ef;
@@ -160,6 +161,27 @@
         color: var(--ink-faint);
         margin-top: 2px;
         font-style: normal;
+      }
+
+      .perm-status {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 10px;
+        padding: 3px 8px;
+        border-radius: 4px;
+        border: 1px solid var(--rule);
+        background: var(--paper-dark);
+        color: var(--ink-faint);
+        white-space: nowrap;
+      }
+      .perm-status.granted {
+        color: var(--accent);
+        background: #eef5f1;
+        border-color: rgba(45, 106, 79, 0.2);
+      }
+      .perm-status.denied {
+        color: var(--danger);
+        background: #fdf0ee;
+        border-color: rgba(192, 57, 43, 0.2);
       }
 
       /* Shortcut recorder */
@@ -494,6 +516,38 @@
           <button class="toggle" id="loginToggle" role="switch" aria-checked="false"></button>
         </div>
 
+        <div class="section-label">Permissions</div>
+        <div class="row">
+          <div class="row-label">
+            Accessibility
+            <small>Required to type transcribed text</small>
+          </div>
+          <span class="perm-status" id="permAccStatus">Checking…</span>
+          <button class="model-btn" id="permAccBtn" onclick="openPermSetting('accessibility')">
+            Open Settings
+          </button>
+        </div>
+        <div class="row">
+          <div class="row-label">
+            Microphone
+            <small>Required to record audio</small>
+          </div>
+          <span class="perm-status" id="permMicStatus">Checking…</span>
+          <button class="model-btn" id="permMicBtn" onclick="openPermSetting('microphone')">
+            Open Settings
+          </button>
+        </div>
+        <div class="row">
+          <div class="row-label">
+            Screen Recording
+            <small>Required to capture meeting audio</small>
+          </div>
+          <span class="perm-status" id="permScrStatus">Checking…</span>
+          <button class="model-btn" id="permScrBtn" onclick="openPermSetting('screen_recording')">
+            Open Settings
+          </button>
+        </div>
+
         <div class="section-label">AI Models</div>
         <div class="row">
           <div class="row-label">
@@ -528,6 +582,7 @@
       </div>
     </div>
     <script>
+      /* exported downloadSummaryModel, openPermSetting */
       const { invoke } = window.__TAURI__.core;
       const { listen } = window.__TAURI__.event;
 
@@ -548,7 +603,8 @@
           console.error('load settings:', e);
           renderShortcut(currentShortcut);
         }
-        loadAiModelStatus();
+        startModelStatusPolling();
+        startPermPolling();
       }
 
       function renderShortcut(combo) {
@@ -802,9 +858,17 @@
         }
       });
 
+      let modelStatusPollTimer = null;
+      // True while the summary model download is running (started here, from onboarding or
+      // from the meeting window). The .gguf only appears on disk once the download finishes,
+      // so polling would otherwise reset the row to "Not downloaded" and re-show Download,
+      // letting a second concurrent download start on the same .part file.
+      let summaryDownloading = false;
+
       async function loadAiModelStatus() {
         try {
           const status = await invoke('get_ai_model_status');
+          console.log('[settings] model status:', status);
           const whisperEl = document.getElementById('whisperStatus');
           const summaryEl = document.getElementById('summaryStatus');
           const btn = document.getElementById('summaryDownloadBtn');
@@ -813,14 +877,16 @@
             whisperEl.textContent = 'Ready';
             whisperEl.classList.add('ready');
           } else {
-            whisperEl.textContent = 'Loading…';
+            whisperEl.textContent = 'Downloading…';
           }
 
           if (status.summary_ready) {
+            summaryDownloading = false;
+            document.getElementById('summaryProgress').classList.remove('active');
             summaryEl.textContent = 'Ready';
             summaryEl.classList.add('ready');
             btn.style.display = 'none';
-          } else {
+          } else if (!summaryDownloading) {
             summaryEl.textContent = 'Not downloaded';
             btn.style.display = 'block';
           }
@@ -829,12 +895,31 @@
         }
       }
 
+      function startModelStatusPolling() {
+        loadAiModelStatus();
+        if (!modelStatusPollTimer) modelStatusPollTimer = setInterval(loadAiModelStatus, 3000);
+      }
+
+      function stopModelStatusPolling() {
+        if (modelStatusPollTimer) {
+          clearInterval(modelStatusPollTimer);
+          modelStatusPollTimer = null;
+        }
+      }
+
+      window.addEventListener('beforeunload', stopModelStatusPolling);
+
+      listen('download-complete', () => loadAiModelStatus());
+      listen('model-ready', () => loadAiModelStatus());
+      listen('summary-model-download-complete', () => loadAiModelStatus());
+
       async function downloadSummaryModel() {
+        if (summaryDownloading) return;
         const btn = document.getElementById('summaryDownloadBtn');
         const progress = document.getElementById('summaryProgress');
-        const fill = document.getElementById('summaryProgressFill');
         const status = document.getElementById('summaryStatus');
 
+        summaryDownloading = true;
         btn.disabled = true;
         btn.style.display = 'none';
         progress.classList.add('active');
@@ -844,6 +929,7 @@
           await invoke('start_summary_model_download');
         } catch (e) {
           console.error('start_summary_model_download failed:', e);
+          summaryDownloading = false;
           btn.disabled = false;
           btn.style.display = 'block';
           progress.classList.remove('active');
@@ -852,14 +938,20 @@
       }
 
       listen('summary-model-download-progress', e => {
-        const { percent } = e.payload;
+        const percent = Number(e.payload && e.payload.percent) || 0;
+        summaryDownloading = true;
         const fill = document.getElementById('summaryProgressFill');
         const status = document.getElementById('summaryStatus');
+        const progress = document.getElementById('summaryProgress');
+        const btn = document.getElementById('summaryDownloadBtn');
+        if (progress) progress.classList.add('active');
+        if (btn) btn.style.display = 'none';
         if (fill) fill.style.width = `${percent.toFixed(1)}%`;
         if (status) status.textContent = `Downloading… ${percent.toFixed(0)}%`;
       });
 
       listen('summary-model-download-complete', () => {
+        summaryDownloading = false;
         const progress = document.getElementById('summaryProgress');
         const status = document.getElementById('summaryStatus');
         const btn = document.getElementById('summaryDownloadBtn');
@@ -870,6 +962,87 @@
         }
         if (btn) btn.style.display = 'none';
       });
+
+      listen('summary-model-download-error', () => {
+        summaryDownloading = false;
+        document.getElementById('summaryProgress')?.classList.remove('active');
+        loadAiModelStatus().then(() => {
+          const status = document.getElementById('summaryStatus');
+          if (status) status.textContent = 'Download failed — try again';
+        });
+      });
+
+      // ── Permissions ──
+
+      let permPollTimer = null;
+
+      let permCheckInFlight = false;
+
+      async function checkPermissions() {
+        if (permCheckInFlight) return;
+        permCheckInFlight = true;
+        try {
+          const perms = await invoke('check_permissions');
+          setPermStatus('permAccStatus', perms.accessibility);
+          setPermStatus('permScrStatus', perms.screen_recording);
+        } catch (e) {
+          console.warn('checkPermissions failed:', e);
+        } finally {
+          permCheckInFlight = false;
+        }
+      }
+
+      // Microphone: tested via a brief input stream, which lights the macOS mic indicator.
+      // Do it on load and when the window regains focus (e.g. back from System Settings),
+      // not on the 2s poll.
+      async function checkMicrophone() {
+        try {
+          const micGranted = await invoke('request_microphone');
+          setPermStatus('permMicStatus', micGranted);
+        } catch (e) {
+          setPermStatus('permMicStatus', false);
+        }
+      }
+
+      function startPermPolling() {
+        checkPermissions();
+        checkMicrophone();
+        if (!permPollTimer) permPollTimer = setInterval(checkPermissions, 2000);
+      }
+
+      window.addEventListener('focus', () => {
+        checkPermissions();
+        checkMicrophone();
+      });
+
+      function stopPermPolling() {
+        if (permPollTimer) {
+          clearInterval(permPollTimer);
+          permPollTimer = null;
+        }
+      }
+
+      window.addEventListener('beforeunload', stopPermPolling);
+
+      function setPermStatus(id, granted) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (granted) {
+          el.textContent = 'Granted';
+          el.className = 'perm-status granted';
+        } else {
+          el.textContent = 'Not granted';
+          el.className = 'perm-status denied';
+        }
+      }
+
+      async function openPermSetting(permission) {
+        try {
+          await invoke('open_permission_settings', { permission });
+        } catch (e) {
+          console.warn('open_permission_settings failed:', e);
+        }
+      }
 
       load();
     </script>

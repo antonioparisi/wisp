@@ -1,5 +1,5 @@
 {
-  "name": "tauri-app",
+  "name": "wisp",
   "private": true,
   "version": "0.1.1",
   "type": "module",
@@ -10,10 +10,10 @@
     "tauri": "tauri",
     "tauri:dev": "DYLD_LIBRARY_PATH=\"/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.5/macosx:$DYLD_LIBRARY_PATH\" tauri dev",
     "tauri:build": "DYLD_LIBRARY_PATH=\"/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.5/macosx:$DYLD_LIBRARY_PATH\" tauri build",
-    "lint": "eslint '*.html' --ext .html",
-    "lint:fix": "eslint '*.html' --ext .html --fix",
-    "format": "prettier --write '*.html'",
-    "format:check": "prettier --check '*.html'"
+    "lint": "eslint '*.html' 'src/**/*.js' --ext .html,.js",
+    "lint:fix": "eslint '*.html' 'src/**/*.js' --ext .html,.js --fix",
+    "format": "prettier --write '*.html' 'src/**/*.js'",
+    "format:check": "prettier --check '*.html' 'src/**/*.js'"
   },
   "dependencies": {
     "@tauri-apps/api": "^2"

@@ -107,9 +107,6 @@ fi
 
 # ── Build ─────────────────────────────────────────────────────────────────────
 
-yellow "Building frontend..."
-npm run build
-
 yellow "Building release binary (this takes ~10–20 minutes)..."
 npm run tauri:build
 
@@ -129,7 +126,9 @@ if [[ "$NOTARIZE" == true ]]; then
 else
   if [[ -d "$APP_PATH" ]]; then
     green "Self-signing app (ad-hoc)..."
-    codesign --force --deep --sign - "$APP_PATH"
+    codesign --force --deep --sign - \
+      --entitlements src-tauri/entitlements.plist \
+      "$APP_PATH"
   fi
 
   if [[ -f "$DMG_PATH" ]]; then

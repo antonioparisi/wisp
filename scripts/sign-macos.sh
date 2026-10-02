@@ -12,7 +12,9 @@ if [[ ! -d "$APP_PATH" ]]; then
 fi
 
 echo "Signing Wisp.app..."
-codesign --force --deep --sign - "$APP_PATH"
+codesign --force --deep --sign - \
+    --entitlements src-tauri/entitlements.plist \
+    "$APP_PATH"
 
 echo "Verifying signature..."
 codesign --verify --deep --strict "$APP_PATH"

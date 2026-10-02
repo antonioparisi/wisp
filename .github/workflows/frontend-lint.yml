@@ -5,6 +5,7 @@ on:
     branches: [main, master]
     paths:
       - '*.html'
+      - 'src/**/*.js'
       - '.eslintrc.json'
       - '.prettierrc'
       - 'package.json'
@@ -13,6 +14,7 @@ on:
     branches: [main, master]
     paths:
       - '*.html'
+      - 'src/**/*.js'
       - '.eslintrc.json'
       - '.prettierrc'
       - 'package.json'

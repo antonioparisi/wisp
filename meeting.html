@@ -8,6 +8,7 @@
       href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&family=JetBrains+Mono:wght@400;500&display=swap"
       rel="stylesheet"
     />
+    <script type="module" src="/src/analytics.js"></script>
     <style>
       :root {
         --paper: #f7f4ef;
@@ -285,6 +286,47 @@
         display: block;
       }
 
+      .perm-banner {
+        display: none;
+        margin: 10px 20px 0;
+        padding: 10px 14px;
+        background: #eef5f1;
+        border: 1px solid rgba(45, 106, 79, 0.15);
+        border-radius: 6px;
+        font-size: 12px;
+        line-height: 1.5;
+        color: var(--ink);
+        position: relative;
+        z-index: 10;
+      }
+      .perm-banner.visible {
+        display: block;
+      }
+      .perm-banner .perm-actions {
+        display: flex;
+        gap: 8px;
+        margin-top: 8px;
+      }
+      .perm-banner button {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 10px;
+        padding: 4px 10px;
+        border-radius: 4px;
+        border: 1px solid var(--rule);
+        background: var(--paper);
+        color: var(--ink-light);
+        cursor: pointer;
+        transition: all 0.15s;
+      }
+      .perm-banner button.primary {
+        background: var(--ink);
+        color: var(--paper);
+        border-color: var(--ink);
+      }
+      .perm-banner button:hover {
+        opacity: 0.85;
+      }
+
       .notepad {
         flex: 1;
         overflow-y: auto;
@@ -556,6 +598,16 @@
 
       <div class="error-banner" id="errorBanner"></div>
 
+      <div class="perm-banner" id="permBanner">
+        <span id="permBannerText"></span>
+        <div class="perm-actions">
+          <button class="primary" id="permBannerOpen" onclick="openPermSettings()">
+            Open Settings
+          </button>
+          <button id="permBannerDismiss" onclick="dismissPermBanner()">Dismiss</button>
+        </div>
+      </div>
+
       <div class="toolbar" id="toolbar">
         <button class="btn-record" id="btnRecord" onclick="toggleRecording()" disabled>
           <div class="rec-dot"></div>
@@ -685,6 +737,9 @@
     </div>
 
     <script>
+      /* exported showMeeting, confirmDelete, doDelete, exportMarkdown, exportTxt, generateSummary,
+         saveTitle, toggleEditSummary, toggleEditActions, exportJson, toggleRecording, clearAll,
+         copyAll, dismissPermBanner, openPermSettings */
       const { invoke } = window.__TAURI__.core;
       const { listen } = window.__TAURI__.event;
 
@@ -703,6 +758,8 @@
       const statusText = document.getElementById('statusText');
       const durationEl = document.getElementById('duration');
       const errorBanner = document.getElementById('errorBanner');
+      const permBanner = document.getElementById('permBanner');
+      const permBannerText = document.getElementById('permBannerText');
       const copyBtn = document.getElementById('copyBtn');
       const notepad = document.getElementById('notepad');
       const meetingList = document.getElementById('meetingList');
@@ -738,9 +795,23 @@
         statusText.textContent = 'ready';
         btnRecord.disabled = false;
 
+        // Re-sync if the window was reloaded while a capture is still running.
+        try {
+          if (await invoke('get_meeting_status')) {
+            isRecording = true;
+            startRecordingUI();
+          }
+        } catch (e) {
+          // ignore — default to not recording
+        }
+
         await loadMeetings();
       }
       init();
+
+      listen('model-load-error', e => {
+        showError(`Model failed to load: ${e.payload}`);
+      });
 
       // ── Meeting List ──
       async function loadMeetings() {
@@ -756,8 +827,8 @@
         const filtered = searchQuery
           ? meetings.filter(
               m =>
-                m.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                m.transcript.toLowerCase().includes(searchQuery.toLowerCase())
+                (m.title || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+                (m.transcript || '').toLowerCase().includes(searchQuery.toLowerCase())
             )
           : meetings;
 
@@ -774,11 +845,11 @@
         meetingList.innerHTML = filtered
           .map(
             m => `
-          <div class="meeting-item" onclick="showMeeting(${m.id})">
+          <div class="meeting-item" onclick="showMeeting(${Number(m.id)})">
             <div class="meeting-item-title">${escapeHtml(m.title || 'Untitled Meeting')}</div>
             <div class="meeting-item-meta">
-              <span>${formatDate(m.started_at)}</span>
-              ${m.ended_at ? `<span>&middot;</span><span>${formatDuration(m.started_at, m.ended_at)}</span>` : '<span>&middot; In progress</span>'}
+              <span>${escapeHtml(formatDate(m.started_at))}</span>
+              ${m.ended_at ? `<span>&middot;</span><span>${escapeHtml(formatDuration(m.started_at, m.ended_at))}</span>` : '<span>&middot; In progress</span>'}
             </div>
             <div class="meeting-item-preview">${escapeHtml(m.transcript || '')}</div>
           </div>
@@ -803,8 +874,7 @@
         const summarySection = document.getElementById('summarySection');
         const actionsSection = document.getElementById('actionsSection');
 
-        const btnGen = document.getElementById('btnGenerate');
-        btnGen.textContent = m.summary ? 'Regenerate Summary' : 'Generate Summary';
+        syncSummaryControls(m);
 
         // Reset edit states
         editingSummary = false;
@@ -824,22 +894,14 @@
           summarySection.classList.remove('hidden');
         }
 
-        if (m.action_items) {
-          const items = m.action_items.split('\n').filter(x => x.trim());
-          if (items.length > 0) {
-            actionsEl.innerHTML = items.map(item => `<li>${escapeHtml(item)}</li>`).join('');
-            actionsSection.classList.remove('hidden');
-          } else {
-            actionsEl.innerHTML = '<span class="detail-empty">No action items yet.</span>';
-            actionsSection.classList.remove('hidden');
-          }
-        } else {
-          actionsEl.innerHTML = '<span class="detail-empty">No action items yet.</span>';
-          actionsSection.classList.remove('hidden');
-        }
+        renderActionItems(actionsEl, m.action_items);
+        actionsSection.classList.remove('hidden');
 
+        detailTranscript.textContent = '';
         try {
           const segments = await invoke('get_meeting_segments', { id });
+          // User may have navigated to another meeting while segments were loading.
+          if (currentMeetingId !== id) return;
           if (segments && segments.length > 0) {
             renderDetailSegments(segments);
           } else {
@@ -847,7 +909,16 @@
           }
         } catch (e) {
           console.error('Failed to load segments:', e);
-          detailTranscript.textContent = m.transcript || '';
+          if (currentMeetingId === id) detailTranscript.textContent = m.transcript || '';
+        }
+      }
+
+      function renderActionItems(el, actionItems) {
+        const items = (actionItems || '').split('\n').filter(x => x.trim());
+        if (items.length > 0) {
+          el.innerHTML = items.map(item => `<li>${escapeHtml(item)}</li>`).join('');
+        } else {
+          el.innerHTML = '<span class="detail-empty">No action items yet.</span>';
         }
       }
 
@@ -916,8 +987,7 @@
           await invoke('delete_meeting', { id: currentMeetingId });
           showList();
         } catch (e) {
-          errorBanner.textContent = e.toString();
-          errorBanner.classList.add('visible');
+          showError(e);
         }
       }
 
@@ -925,57 +995,72 @@
         const m = meetings.find(x => x.id === currentMeetingId);
         if (!m) return;
         const md = `# ${m.title || 'Untitled Meeting'}\n\n**Date:** ${formatDate(m.started_at)}\n\n${m.transcript || ''}\n`;
-        navigator.clipboard.writeText(md);
-        alert('Markdown copied to clipboard');
+        copyToClipboard(md, 'Markdown copied to clipboard');
       }
 
       function exportTxt() {
         const m = meetings.find(x => x.id === currentMeetingId);
         if (!m) return;
-        navigator.clipboard.writeText(m.transcript || '');
-        alert('Plain text copied to clipboard');
+        copyToClipboard(m.transcript || '', 'Plain text copied to clipboard');
+      }
+
+      // Meeting ids with a summary generation in flight, and whether the summary model is
+      // currently downloading. Generation is async and can outlive the detail view, so the
+      // result is applied to the meeting it was requested for, not whatever is open now.
+      const summaryInFlight = new Set();
+      let summaryModelDownloading = false;
+
+      function syncSummaryControls(m) {
+        const btn = document.getElementById('btnGenerate');
+        const progressWrap = document.getElementById('summaryProgressWrap');
+        if (summaryModelDownloading) {
+          btn.style.display = 'none';
+          progressWrap.classList.add('active');
+          return;
+        }
+        progressWrap.classList.remove('active');
+        btn.style.display = '';
+        if (m && summaryInFlight.has(m.id)) {
+          btn.disabled = true;
+          btn.textContent = 'Generating…';
+        } else {
+          btn.disabled = false;
+          btn.textContent = m && m.summary ? 'Regenerate Summary' : 'Generate Summary';
+        }
       }
 
       async function generateSummary() {
-        if (!currentMeetingId) return;
-        const btn = document.getElementById('btnGenerate');
-        const progressWrap = document.getElementById('summaryProgressWrap');
+        const id = currentMeetingId;
+        if (!id || summaryInFlight.has(id) || summaryModelDownloading) return;
         const progressFill = document.getElementById('summaryProgressFill');
         const progressText = document.getElementById('summaryProgressText');
-        btn.disabled = true;
-        btn.textContent = 'Generating…';
+        summaryInFlight.add(id);
+        syncSummaryControls(meetings.find(x => x.id === id));
         errorBanner.classList.remove('visible');
         try {
-          const result = await invoke('generate_summary', { id: currentMeetingId });
-          if (result.status === 'downloading') {
-            btn.style.display = 'none';
-            progressWrap.classList.add('active');
+          const result = await invoke('generate_summary', { id });
+          if (result && result.status === 'downloading') {
+            summaryModelDownloading = true;
             progressFill.style.width = '0%';
             progressText.textContent = 'Downloading model (~0.7 GB)…';
-            return;
-          }
-          if (result.status === 'done') {
-            const summaryEl = document.getElementById('detailSummary');
-            const actionsEl = document.getElementById('detailActions');
-            summaryEl.textContent = result.summary || 'No summary generated.';
-            if (result.action_items) {
-              const items = result.action_items.split('\n').filter(x => x.trim());
-              actionsEl.innerHTML = items.map(item => `<li>${escapeHtml(item)}</li>`).join('');
-            }
+          } else if (result && result.status === 'done') {
             // Update local meeting cache
-            const m = meetings.find(x => x.id === currentMeetingId);
+            const m = meetings.find(x => x.id === id);
             if (m) {
               m.summary = result.summary;
               m.action_items = result.action_items;
             }
-            btn.textContent = 'Regenerate Summary';
+            if (currentMeetingId === id) {
+              document.getElementById('detailSummary').textContent =
+                result.summary || 'No summary generated.';
+              renderActionItems(document.getElementById('detailActions'), result.action_items);
+            }
           }
         } catch (e) {
-          errorBanner.textContent = e.toString();
-          errorBanner.classList.add('visible');
-          btn.textContent = 'Generate Summary';
+          if (currentMeetingId === id) showError(e);
         } finally {
-          btn.disabled = false;
+          summaryInFlight.delete(id);
+          if (currentMeetingId === id) syncSummaryControls(meetings.find(x => x.id === id));
         }
       }
 
@@ -1042,11 +1127,7 @@
           editingActions = true;
         } else {
           const text = editor.value.trim();
-          const items = text.split('\n').filter(x => x.trim());
-          display.innerHTML = items.map(item => `<li>${escapeHtml(item)}</li>`).join('');
-          if (items.length === 0) {
-            display.innerHTML = '<span class="detail-empty">No action items yet.</span>';
-          }
+          renderActionItems(display, text);
           display.style.display = 'block';
           editor.style.display = 'none';
           btn.textContent = 'Edit';
@@ -1080,8 +1161,7 @@
           summary: m.summary,
           action_items: m.action_items,
         };
-        navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
-        alert('JSON copied to clipboard');
+        copyToClipboard(JSON.stringify(payload, null, 2), 'JSON copied to clipboard');
       }
 
       // ── Search ──
@@ -1091,51 +1171,75 @@
       });
 
       // ── Recording ──
+      let toggleInFlight = false;
+
       async function toggleRecording() {
+        // Ignore double-clicks while the backend is starting/stopping capture.
+        if (toggleInFlight) return;
+        toggleInFlight = true;
+        btnRecord.disabled = true;
         errorBanner.classList.remove('visible');
+        permBanner.classList.remove('visible');
         try {
-          isRecording = !isRecording;
-          await invoke('toggle_meeting_capture');
+          const newState = !isRecording;
+          const started = await invoke('toggle_meeting_capture');
+
+          if (!started && newState) {
+            // Permission denied — toggle_meeting_capture returned false when trying to start
+            showPermBanner('screen_recording');
+            return;
+          }
+
+          isRecording = newState;
 
           if (isRecording) {
-            btnRecord.classList.add('recording');
-            btnLabel.textContent = 'Stop';
-            statusPill.classList.add('recording');
-            statusDot.classList.add('live');
-            statusText.textContent = 'recording';
-
-            durationSeconds = 0;
-            durationEl.classList.add('visible');
-            durationEl.textContent = '00:00';
-            durationTimer = setInterval(() => {
-              durationSeconds++;
-              const m = String(Math.floor(durationSeconds / 60)).padStart(2, '0');
-              const s = String(durationSeconds % 60).padStart(2, '0');
-              durationEl.textContent = `${m}:${s}`;
-            }, 1000);
-
-            allTranscripts = [];
-            transcriptContent.innerHTML = '';
-            meetingList.classList.add('hidden');
-            detailView.classList.add('hidden');
-            liveView.classList.remove('hidden');
-            sessionDate.textContent = new Date().toLocaleDateString('en-GB', {
-              weekday: 'long',
-              year: 'numeric',
-              month: 'long',
-              day: 'numeric',
-            });
-            addCursor();
+            startRecordingUI();
           } else {
             stopRecordingUI();
             showList();
           }
         } catch (e) {
-          errorBanner.textContent = e.toString();
-          errorBanner.classList.add('visible');
+          showError(e);
           isRecording = false;
           stopRecordingUI();
+        } finally {
+          toggleInFlight = false;
+          btnRecord.disabled = false;
         }
+      }
+
+      function startRecordingUI() {
+        btnRecord.classList.add('recording');
+        btnLabel.textContent = 'Stop';
+        statusPill.classList.add('recording');
+        statusDot.classList.add('live');
+        statusText.textContent = 'recording';
+
+        durationSeconds = 0;
+        durationEl.classList.add('visible');
+        durationEl.textContent = '00:00';
+        clearInterval(durationTimer);
+        durationTimer = setInterval(() => {
+          durationSeconds++;
+          const m = String(Math.floor(durationSeconds / 60)).padStart(2, '0');
+          const s = String(durationSeconds % 60).padStart(2, '0');
+          durationEl.textContent = `${m}:${s}`;
+        }, 1000);
+
+        allTranscripts = [];
+        transcriptContent.innerHTML = '';
+        currentMeetingId = null;
+        cancelDelete();
+        meetingList.classList.add('hidden');
+        detailView.classList.add('hidden');
+        liveView.classList.remove('hidden');
+        sessionDate.textContent = new Date().toLocaleDateString('en-GB', {
+          weekday: 'long',
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+        });
+        addCursor();
       }
 
       function stopRecordingUI() {
@@ -1145,6 +1249,7 @@
         statusDot.classList.remove('live');
         statusText.textContent = 'ready';
         clearInterval(durationTimer);
+        durationTimer = null;
         durationEl.classList.remove('visible');
         removeCursor();
       }
@@ -1218,9 +1323,13 @@
       }
 
       function copyAll() {
-        navigator.clipboard.writeText(allTranscripts.join(' '));
-        copyBtn.textContent = 'Copied';
-        setTimeout(() => (copyBtn.textContent = 'Copy'), 2000);
+        navigator.clipboard
+          .writeText(allTranscripts.join(' '))
+          .then(() => {
+            copyBtn.textContent = 'Copied';
+            setTimeout(() => (copyBtn.textContent = 'Copy'), 2000);
+          })
+          .catch(e => showError(`Copy failed: ${e}`));
       }
 
       listen('meeting-transcription', e => {
@@ -1232,15 +1341,27 @@
         }
       });
 
+      // `meeting-result` carries the FULL final transcript at stop. Every chunk (including the
+      // final tail) has already been streamed via `meeting-transcription`, which is the source
+      // of truth for the live view — so never append this as a segment (it would duplicate the
+      // whole meeting). Only surface the backend's "(model not ready)" failure sentinel, and
+      // refresh the list so the saved meeting (title, ended_at) shows up.
       listen('meeting-result', e => {
         const p = e.payload;
-        if (typeof p === 'string' && p.trim()) {
-          addTranscript(p.trim(), 'Speaker');
+        if (p === '(model not ready)') {
+          showError('Final transcription failed: model not ready');
+        }
+        if (
+          !isRecording &&
+          currentMeetingId === null &&
+          !meetingList.classList.contains('hidden')
+        ) {
+          loadMeetings();
         }
       });
 
       listen('summary-model-download-progress', e => {
-        const { percent } = e.payload;
+        const percent = Number(e.payload && e.payload.percent) || 0;
         const fill = document.getElementById('summaryProgressFill');
         const text = document.getElementById('summaryProgressText');
         if (fill) fill.style.width = `${percent.toFixed(1)}%`;
@@ -1248,17 +1369,57 @@
       });
 
       listen('summary-model-download-complete', () => {
-        const btn = document.getElementById('btnGenerate');
-        const progressWrap = document.getElementById('summaryProgressWrap');
-        if (progressWrap) progressWrap.classList.remove('active');
-        if (btn) {
-          btn.style.display = 'inline-block';
-          btn.textContent = 'Generate Summary';
-          btn.disabled = false;
+        summaryModelDownloading = false;
+        syncSummaryControls(meetings.find(x => x.id === currentMeetingId));
+      });
+
+      listen('summary-model-download-error', e => {
+        summaryModelDownloading = false;
+        syncSummaryControls(meetings.find(x => x.id === currentMeetingId));
+        showError(`Summary model download failed: ${e.payload}`);
+      });
+
+      // ── Permission banner ──
+
+      function showPermBanner(permission) {
+        const messages = {
+          screen_recording: 'Wisp needs Screen Recording access to capture meeting audio.',
+        };
+        permBannerText.textContent = messages[permission] || 'Permission needed.';
+        permBanner.classList.add('visible');
+      }
+
+      function dismissPermBanner() {
+        permBanner.classList.remove('visible');
+      }
+
+      async function openPermSettings() {
+        try {
+          await invoke('open_permission_settings', { permission: 'screen_recording' });
+        } catch (e) {
+          console.warn('open_permission_settings failed:', e);
+        }
+      }
+
+      listen('permission-needed', e => {
+        if (e.payload === 'screen_recording') {
+          showPermBanner('screen_recording');
         }
       });
 
       // ── Helpers ──
+      function showError(e) {
+        errorBanner.textContent = String(e);
+        errorBanner.classList.add('visible');
+      }
+
+      function copyToClipboard(text, message) {
+        navigator.clipboard
+          .writeText(text)
+          .then(() => alert(message))
+          .catch(e => showError(`Copy failed: ${e}`));
+      }
+
       function escapeHtml(text) {
         if (!text) return '';
         const div = document.createElement('div');
