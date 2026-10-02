@@ -71,16 +71,13 @@ impl MeetingAudioCapture {
         Ok(())
     }
 
-    pub(crate) fn stop_capture(&self) -> Result<Vec<f32>, String> {
-        if !self.is_capturing.load(Ordering::SeqCst) {
+    /// Signal the capture thread to stop. Audio already buffered stays in
+    /// `audio_buffer` so the transcription loop can flush the final chunk.
+    pub(crate) fn stop_capture(&self) -> Result<(), String> {
+        if !self.is_capturing.swap(false, Ordering::SeqCst) {
             return Err("Not capturing".to_string());
         }
-
-        self.is_capturing.store(false, Ordering::SeqCst);
-        std::thread::sleep(std::time::Duration::from_millis(200));
-
-        let audio = self.audio_buffer.lock().clone();
-        Ok(audio)
+        Ok(())
     }
 }
 
@@ -93,6 +90,7 @@ impl Default for MeetingAudioCapture {
 #[cfg(target_os = "macos")]
 mod platform {
     use super::{Arc, AtomicBool, Mutex, Ordering};
+    use crate::audio::{push_mono, resample_to_16k};
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
     use screencapturekit::prelude::*;
 
@@ -105,28 +103,28 @@ mod platform {
         eprintln!("[meeting] Starting dual-stream capture (system audio + mic)");
 
         // Stream 1: System audio via ScreenCaptureKit (remote participants)
-        let _sck = start_sck_capture(
+        let sck = start_sck_capture(
             is_capturing.clone(),
             audio_buffer.clone(),
             system_audio_buffer.clone(),
         );
-        match &_sck {
+        match &sck {
             Some(_) => eprintln!("[meeting] ScreenCaptureKit stream active"),
             None => eprintln!("[meeting] ScreenCaptureKit failed — mic only"),
         }
 
         // Stream 2: Mic via cpal (your voice)
-        let _mic = start_mic_capture(
+        let mic = start_mic_capture(
             is_capturing.clone(),
             audio_buffer.clone(),
             mic_audio_buffer.clone(),
         );
-        match &_mic {
+        match &mic {
             Some(_) => eprintln!("[meeting] Mic stream active"),
             None => eprintln!("[meeting] Mic stream failed"),
         }
 
-        // Keep thread alive — _sck and _mic stay alive here until loop exits
+        // Keep thread alive — sck and mic stay alive here until loop exits
         let mut last_secs = 0usize;
         while is_capturing.load(Ordering::SeqCst) {
             std::thread::sleep(std::time::Duration::from_millis(500));
@@ -138,6 +136,7 @@ mod platform {
         }
 
         eprintln!("[meeting] Stopping — dropping streams");
+        drop((sck, mic));
     }
 
     /// Captures ALL system audio output using a display-based `SCKit` filter.
@@ -210,30 +209,46 @@ mod platform {
 
         eprintln!("[meeting] Mic: {name} @ {sample_rate}Hz {channels}ch");
 
-        let stream = device
-            .build_input_stream(
-                &config.into(),
+        let stream_config: cpal::StreamConfig = config.clone().into();
+        let push = move |mono: Vec<f32>| {
+            if !is_capturing.load(Ordering::Relaxed) {
+                return;
+            }
+            let resampled = resample_to_16k(&mono, sample_rate);
+            audio_buffer.lock().extend_from_slice(&resampled);
+            mic_audio_buffer.lock().extend_from_slice(&resampled);
+        };
+        let err_fn = |err| eprintln!("[meeting] Mic error: {err}");
+
+        let stream = match config.sample_format() {
+            cpal::SampleFormat::F32 => device.build_input_stream(
+                &stream_config,
                 move |data: &[f32], _: &cpal::InputCallbackInfo| {
-                    if !is_capturing.load(Ordering::Relaxed) {
-                        return;
-                    }
-                    let mono: Vec<f32> = if channels == 2 {
-                        data.chunks_exact(2).map(|c| (c[0] + c[1]) * 0.5).collect()
-                    } else {
-                        data.to_vec()
-                    };
-                    let resampled = if sample_rate == 16000 {
-                        mono
-                    } else {
-                        resample_to_16k(&mono, sample_rate)
-                    };
-                    audio_buffer.lock().extend_from_slice(&resampled);
-                    mic_audio_buffer.lock().extend_from_slice(&resampled);
+                    let mut mono = Vec::with_capacity(data.len() / channels.max(1));
+                    push_mono(&mut mono, data, channels, |s| s);
+                    push(mono);
                 },
-                |err| eprintln!("[meeting] Mic error: {err}"),
+                err_fn,
                 None,
-            )
-            .ok()?;
+            ),
+            cpal::SampleFormat::I16 => device.build_input_stream(
+                &stream_config,
+                move |data: &[i16], _: &cpal::InputCallbackInfo| {
+                    let mut mono = Vec::with_capacity(data.len() / channels.max(1));
+                    push_mono(&mut mono, data, channels, |s| {
+                        f32::from(s) / f32::from(i16::MAX)
+                    });
+                    push(mono);
+                },
+                err_fn,
+                None,
+            ),
+            other => {
+                eprintln!("[meeting] Unsupported mic sample format: {other:?}");
+                return None;
+            }
+        }
+        .ok()?;
 
         stream.play().ok()?;
         Some(stream)
@@ -267,20 +282,14 @@ mod platform {
         }
     }
 
-    #[allow(unsafe_code)]
     fn extract_f32_samples(sample: &CMSampleBuffer) -> Option<Vec<f32>> {
         let abl = sample.audio_buffer_list()?;
         let mut out = Vec::new();
         for i in 0..abl.num_buffers() {
             if let Some(buf) = abl.buffer(i) {
-                let bytes = buf.data();
-                let floats: &[f32] = unsafe {
-                    std::slice::from_raw_parts(
-                        bytes.as_ptr().cast::<f32>(),
-                        bytes.len() / size_of::<f32>(),
-                    )
-                };
-                out.extend_from_slice(floats);
+                // Decode byte-wise: the buffer isn't guaranteed to be 4-byte aligned.
+                let (frames, _) = buf.data().as_chunks::<4>();
+                out.extend(frames.iter().map(|b| f32::from_ne_bytes(*b)));
             }
         }
         if out.is_empty() {
@@ -288,22 +297,5 @@ mod platform {
         } else {
             Some(out)
         }
-    }
-
-    fn resample_to_16k(audio: &[f32], src_rate: usize) -> Vec<f32> {
-        if src_rate == 16000 {
-            return audio.to_vec();
-        }
-        let ratio = 16000.0 / src_rate as f64;
-        let new_len = (audio.len() as f64 * ratio) as usize;
-        (0..new_len)
-            .map(|i| {
-                let src = i as f64 / ratio;
-                let lo = src.floor() as usize;
-                let hi = (lo + 1).min(audio.len() - 1);
-                let t = (src - lo as f64) as f32;
-                audio[lo] * (1.0 - t) + audio[hi] * t
-            })
-            .collect()
     }
 }

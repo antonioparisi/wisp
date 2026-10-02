@@ -1,9 +1,12 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Wisp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "identifier": "com.wisp.app",
   "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
     "frontendDist": "../dist"
   },
   "app": {
@@ -69,22 +72,11 @@
       "csp": null
     }
   },
-  "plugins": {
-    "updater": {
-      "active": true,
-      "endpoints": [
-        "https://wisp-updates.example.com/latest.json"
-      ],
-      "dialog": true,
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDc1NDI0NUQxM0MxNjhCMQpSV1NaSXVIeXh6d2p4eWVKZ3JUa3d3Z3R2Z0xGa1BmU1BzcG9qNHRWbVJtWnRkdHRhRQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzAwMDAwMDAwCglmaWxlbmFtZTpXaXNwLmFwcC5aYXAKCXdpbmRvd3M6ZmFsc2UKCW1hY29zOnRydWUKCWxpbnV4OmZhbHNlCg=="
-    }
-  },
   "bundle": {
     "macOS": {
       "infoPlist": "Info.plist",
-      "frameworks": [
-        "libs/libswift_Concurrency.dylib"
-      ]
+      "signingIdentity": "-",
+      "entitlements": "entitlements.plist"
     },
     "active": true,
     "targets": "all",

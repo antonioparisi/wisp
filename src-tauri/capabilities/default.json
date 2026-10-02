@@ -19,7 +19,6 @@
     "core:window:allow-is-visible",
     "core:event:allow-listen",
     "core:event:allow-emit",
-    "opener:default",
     "global-shortcut:allow-is-registered",
     "global-shortcut:allow-register",
     "global-shortcut:allow-unregister",
