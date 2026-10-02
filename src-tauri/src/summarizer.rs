@@ -86,7 +86,9 @@ impl SummarizerState {
             notes
         };
 
-        parse_summary_output(&self.complete(&build_summary_prompt(&text))?)
+        let prompt = format!("{}SUMMARY:\n", build_summary_prompt(&text));
+        let completion = self.complete(&prompt)?;
+        parse_summary_output(&format!("SUMMARY:\n{completion}"))
     }
 
     fn count_tokens(&self, text: &str) -> Result<usize, String> {
@@ -234,20 +236,41 @@ fn parse_summary_output(output: &str) -> Result<(String, String), String> {
     // ASCII lowercasing keeps byte offsets aligned with `output`.
     let lower = output.to_ascii_lowercase();
     let summary_start = lower.find("summary:").map_or(0, |i| i + "summary:".len());
-    let actions_start = lower.find("action items:").filter(|&i| i >= summary_start);
+    // Cut at the start of the line holding the header, so chatter like
+    // "Here are the action items:" doesn't leak into the summary.
+    let actions = lower[summary_start..]
+        .find("action items:")
+        .map(|i| summary_start + i)
+        .map(|i| {
+            (
+                output[..i].rfind('\n').map_or(0, |nl| nl + 1),
+                i + "action items:".len(),
+            )
+        });
 
-    let summary = match actions_start {
-        Some(actions_pos) => output[summary_start..actions_pos].trim().to_string(),
-        None => output[summary_start..].trim().to_string(),
+    let summary_text = match actions {
+        Some((line_start, _)) => &output[summary_start..line_start.max(summary_start)],
+        None => &output[summary_start..],
     };
+    // Drop preamble lines such as "Here is a concise summary of the meeting:".
+    let summary = summary_text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.ends_with(':'))
+        .collect::<Vec<_>>()
+        .join("\n");
 
-    let action_items = if let Some(actions_pos) = actions_start {
-        output[actions_pos + "action items:".len()..]
-            .trim()
-            .to_string()
-    } else {
-        String::new()
-    };
+    let mut seen = std::collections::HashSet::new();
+    let action_items = actions
+        .map(|(_, body)| &output[body..])
+        .unwrap_or_default()
+        .lines()
+        .map(|l| l.trim().trim_start_matches(['-', '*', '•']).trim())
+        .filter(|l| !l.is_empty() && !l.ends_with(':'))
+        .filter(|l| seen.insert(l.to_lowercase()))
+        .map(|l| format!("- {l}"))
+        .collect::<Vec<_>>()
+        .join("\n");
 
     if summary.is_empty() && action_items.is_empty() {
         return Err("Model produced empty output".to_string());
@@ -262,7 +285,9 @@ static DOWNLOADING: AtomicBool = AtomicBool::new(false);
 /// present or a download is in flight. Emits `summary-model-download-error`
 /// on failure.
 pub(crate) fn spawn_summary_download(app: tauri::AppHandle) {
-    if crate::support_dir().join(SUMMARY_MODEL_FILENAME).exists()
+    if crate::models::support_dir()
+        .join(SUMMARY_MODEL_FILENAME)
+        .exists()
         || DOWNLOADING.swap(true, Ordering::SeqCst)
     {
         return;
@@ -278,7 +303,7 @@ pub(crate) fn spawn_summary_download(app: tauri::AppHandle) {
 
 /// Download the summary model if not present.
 fn download_summary_model(app: &tauri::AppHandle) -> Result<(), String> {
-    let dest = crate::support_dir().join(SUMMARY_MODEL_FILENAME);
+    let dest = crate::models::support_dir().join(SUMMARY_MODEL_FILENAME);
     if dest.exists() {
         return Ok(());
     }
@@ -305,10 +330,48 @@ mod tests {
     }
 
     #[test]
+    fn drops_preambles_and_duplicate_actions() {
+        let out = "SUMMARY:\nHere is a concise summary:\nWe met.\nHere are the action items:\n- Ship it\n* ship it\n- Test";
+        let (s, a) = parse_summary_output(out).unwrap();
+        assert_eq!(s, "We met.");
+        assert_eq!(a, "- Ship it\n- Test");
+    }
+
+    #[test]
     fn parses_output_without_headers() {
         let (s, a) = parse_summary_output("Just a summary").unwrap();
         assert_eq!(s, "Just a summary");
         assert!(a.is_empty());
+    }
+
+    /// Runs the real model from `~/Library/Application Support/Wisp`.
+    /// `cargo test --release -- --ignored summarizes_long_transcript --nocapture`
+    #[test]
+    #[ignore = "needs the downloaded summary model"]
+    fn summarizes_long_transcript() {
+        let state = SummarizerState::load(&crate::models::support_dir()).expect("summary model");
+        let turns = [
+            "Anna: Let's review the launch plan for the mobile app.",
+            "Marco: The beta build is ready, but the payment flow still fails on older Android devices.",
+            "Anna: Marco, please fix the payment bug by Friday.",
+            "Lucia: Marketing needs final screenshots by next Tuesday.",
+            "Anna: We agreed to move the public launch to the fifteenth of November.",
+        ];
+        // ~2,000 words: well past one 512-token prefill batch.
+        let transcript = turns
+            .iter()
+            .cycle()
+            .take(150)
+            .copied()
+            .collect::<Vec<_>>()
+            .join(" ");
+        let started = std::time::Instant::now();
+        let (summary, actions) = state.generate(&transcript).expect("summary");
+        eprintln!(
+            "took {:?}\nSUMMARY:\n{summary}\nACTIONS:\n{actions}",
+            started.elapsed()
+        );
+        assert!(!summary.is_empty());
     }
 
     #[test]

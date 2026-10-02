@@ -49,7 +49,7 @@ pub(crate) fn track(event: &str, properties: Option<serde_json::Value>) {
 fn distinct_id() -> &'static str {
     static ID: OnceLock<String> = OnceLock::new();
     ID.get_or_init(|| {
-        let path = crate::support_dir().join(".analytics_id");
+        let path = crate::models::support_dir().join(".analytics_id");
         if let Ok(id) = std::fs::read_to_string(&path) {
             let id = id.trim();
             if !id.is_empty() {
