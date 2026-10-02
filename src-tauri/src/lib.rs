@@ -139,6 +139,7 @@ pub fn run() {
     };
 
     let mut settings = load_settings();
+    analytics::set_enabled(settings.analytics);
     let sc = parse_shortcut(&settings.shortcut).unwrap_or_else(|e| {
         eprintln!("{e} — falling back to the default shortcut");
         settings.shortcut = WispSettings::default().shortcut;

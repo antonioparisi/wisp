@@ -515,6 +515,13 @@
           </div>
           <button class="toggle" id="loginToggle" role="switch" aria-checked="false"></button>
         </div>
+        <div class="row">
+          <div class="row-label">
+            Share anonymous usage
+            <small>Event counts only — never audio or transcripts</small>
+          </div>
+          <button class="toggle" id="analyticsToggle" role="switch" aria-checked="false"></button>
+        </div>
 
         <div class="section-label">Permissions</div>
         <div class="row">
@@ -596,9 +603,8 @@
           currentShortcut = s.shortcut || 'Shift+Alt+D';
           renderShortcut(currentShortcut);
           document.getElementById('languageSelect').value = s.language || 'en';
-          const tog = document.getElementById('loginToggle');
-          tog.classList.toggle('on', !!s.launch_at_login);
-          tog.setAttribute('aria-checked', String(!!s.launch_at_login));
+          setToggle('loginToggle', !!s.launch_at_login);
+          setToggle('analyticsToggle', s.analytics !== false);
         } catch (e) {
           console.error('load settings:', e);
           renderShortcut(currentShortcut);
@@ -825,10 +831,21 @@
         el.textContent = msg;
       }
 
-      document.getElementById('loginToggle').addEventListener('click', function () {
-        this.classList.toggle('on');
-        this.setAttribute('aria-checked', String(this.classList.contains('on')));
-      });
+      function setToggle(id, on) {
+        const tog = document.getElementById(id);
+        tog.classList.toggle('on', on);
+        tog.setAttribute('aria-checked', String(on));
+      }
+
+      function isToggleOn(id) {
+        return document.getElementById(id).classList.contains('on');
+      }
+
+      document
+        .querySelectorAll('.toggle')
+        .forEach(tog =>
+          tog.addEventListener('click', () => setToggle(tog.id, !isToggleOn(tog.id)))
+        );
 
       document.getElementById('saveBtn').addEventListener('click', async () => {
         const btn = document.getElementById('saveBtn');
@@ -837,10 +854,11 @@
 
         const shortcut = pendingShortcut || currentShortcut;
         const language = document.getElementById('languageSelect').value;
-        const launchAtLogin = document.getElementById('loginToggle').classList.contains('on');
+        const launchAtLogin = isToggleOn('loginToggle');
+        const analytics = isToggleOn('analyticsToggle');
 
         try {
-          await invoke('save_settings', { shortcut, language, launchAtLogin });
+          await invoke('save_settings', { shortcut, language, launchAtLogin, analytics });
           currentShortcut = shortcut;
           pendingShortcut = null;
           setShortcutStatus('', '');

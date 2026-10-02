@@ -12,14 +12,16 @@ Local-first voice dictation and meeting transcription for macOS. Your voice neve
 
 **Meeting transcription** — Capture system audio in real time and get a running transcript of any meeting, call, or video.
 
-Both modes run entirely on-device using [Whisper](https://github.com/openai/whisper) via [whisper.cpp](https://github.com/ggerganov/whisper.cpp) with Core ML acceleration. No API keys, no cloud, no data leaving your Mac.
+**Meeting summaries** — Generate a summary and action items for any recorded meeting.
+
+Transcription runs entirely on-device using [Whisper](https://github.com/openai/whisper) via [whisper.cpp](https://github.com/ggerganov/whisper.cpp) with Core ML and Metal acceleration, and summaries use a small local Llama model. No API keys, no cloud: audio and transcripts never leave your Mac.
 
 ---
 
 ## Requirements
 
-- macOS 13 or later (Apple Silicon recommended)
-- ~1.6 GB disk space for the AI model (downloaded on first launch)
+- macOS 13 or later on Apple Silicon (M1 or newer)
+- ~3.5 GB disk space for the AI models (downloaded on first launch)
 
 ---
 
@@ -27,7 +29,7 @@ Both modes run entirely on-device using [Whisper](https://github.com/openai/whis
 
 Download the latest release from the [Releases](../../releases) page and open the `.dmg`.
 
-On first launch Wisp will download the transcription model (~1.6 GB) and walk you through granting the required permissions.
+On first launch Wisp downloads its models (~3.5 GB) and walks you through granting the required permissions.
 
 ---
 
@@ -38,6 +40,14 @@ On first launch Wisp will download the transcription model (~1.6 GB) and walk yo
 | Microphone | Dictation recording |
 | Accessibility | Typing transcribed text into other apps |
 | Screen Recording | Capturing system audio for meeting transcription |
+
+---
+
+## Privacy
+
+- Audio, transcripts and summaries are processed and stored locally (`~/Library/Application Support/Wisp`).
+- Wisp sends **anonymous usage events** (e.g. "dictation completed", "app launched") with a random install ID, to understand how the app is used. Events never include audio, transcript text or anything typed. Turn this off any time in **Settings → Share anonymous usage**.
+- Logs are kept in `~/Library/Logs/Wisp` and contain no transcript text.
 
 ---
 

@@ -13,6 +13,8 @@ pub(crate) struct WispSettings {
     pub(crate) shortcut: String,
     pub(crate) language: String,
     pub(crate) launch_at_login: bool,
+    /// Anonymous usage analytics (event names only — never audio or text).
+    pub(crate) analytics: bool,
 }
 
 impl Default for WispSettings {
@@ -22,6 +24,7 @@ impl Default for WispSettings {
             shortcut: "Shift+Alt+D".to_string(),
             language: "en".to_string(),
             launch_at_login: false,
+            analytics: true,
         }
     }
 }
@@ -90,6 +93,7 @@ pub(crate) fn save_settings(
     shortcut: String,
     language: String,
     launch_at_login: bool,
+    analytics: bool,
     state: tauri::State<'_, AppState>,
     app_handle: tauri::AppHandle,
 ) -> Result<(), String> {
@@ -98,6 +102,7 @@ pub(crate) fn save_settings(
         shortcut: shortcut.clone(),
         language: language.clone(),
         launch_at_login,
+        analytics,
     };
     {
         let old = state.settings.lock().shortcut.clone();
@@ -119,6 +124,7 @@ pub(crate) fn save_settings(
         }
     }
     write_settings(&new_settings)?;
+    crate::analytics::set_enabled(analytics);
     *state.settings.lock() = new_settings;
     Ok(())
 }

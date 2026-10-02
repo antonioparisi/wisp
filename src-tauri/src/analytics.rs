@@ -9,15 +9,27 @@
 //! analytics (`PostHog`, Mixpanel, Amplitude, etc.).
 
 use serde_json::json;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
 use std::time::Duration;
 
 const POSTHOG_KEY: &str = "phc_vVFgNCZC6nxfwGJcCVKr5Bw5cuqzd9BdnjkVsKCdgxLJ";
 const POSTHOG_HOST: &str = "https://eu.i.posthog.com";
 
+static ENABLED: AtomicBool = AtomicBool::new(true);
+
+/// Turn analytics on or off (the user's "Share anonymous usage" setting).
+pub(crate) fn set_enabled(enabled: bool) {
+    ENABLED.store(enabled, Ordering::Relaxed);
+}
+
 /// Fire an analytics event asynchronously (fire-and-forget).
-/// Never blocks the caller; failures are silently ignored.
+/// Never blocks the caller; failures are silently ignored. No-op when the
+/// user has opted out.
 pub(crate) fn track(event: &str, properties: Option<serde_json::Value>) {
+    if !ENABLED.load(Ordering::Relaxed) {
+        return;
+    }
     let payload = json!({
         "api_key": POSTHOG_KEY,
         "event": event,

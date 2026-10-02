@@ -6,7 +6,17 @@
 const key = import.meta.env.VITE_POSTHOG_KEY;
 const host = import.meta.env.VITE_POSTHOG_HOST;
 
-if (key && host) {
+// Respect the user's "Share anonymous usage" setting (on by default).
+async function analyticsAllowed() {
+  try {
+    const settings = await window.__TAURI__.core.invoke('get_settings');
+    return settings.analytics !== false;
+  } catch (_e) {
+    return false;
+  }
+}
+
+if (key && host && (await analyticsAllowed())) {
   try {
     // Official PostHog loader snippet.
     // prettier-ignore
