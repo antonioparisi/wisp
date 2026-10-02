@@ -112,9 +112,6 @@ npm run tauri:build
 
 # ── Sign ──────────────────────────────────────────────────────────────────────
 
-APP_PATH="src-tauri/target/release/bundle/macos/Wisp.app"
-DMG_PATH=$(ls src-tauri/target/release/bundle/dmg/*.dmg 2>/dev/null | head -1)
-
 if [[ "$NOTARIZE" == true ]]; then
   if [[ -x "./scripts/sign-and-notarize.sh" ]]; then
     green "Notarizing with Apple Developer ID..."
@@ -124,24 +121,15 @@ if [[ "$NOTARIZE" == true ]]; then
     exit 1
   fi
 else
-  if [[ -d "$APP_PATH" ]]; then
-    green "Self-signing app (ad-hoc)..."
-    codesign --force --deep --sign - \
-      --entitlements src-tauri/entitlements.plist \
-      "$APP_PATH"
-  fi
-
-  if [[ -f "$DMG_PATH" ]]; then
-    green "Self-signing DMG (ad-hoc)..."
-    codesign --force --sign - "$DMG_PATH"
-  fi
-
+  # tauri build already ad-hoc signs the app (see bundle.macOS in tauri.conf.json).
   yellow ""
   yellow "⚠️  Ad-hoc signed build. Users will see a Gatekeeper warning."
   yellow "   To distribute without warnings, run: ./scripts/release.sh --notarize"
 fi
 
 # ── Release ───────────────────────────────────────────────────────────────────
+
+DMG_PATH=$(ls src-tauri/target/release/bundle/dmg/*.dmg 2>/dev/null | head -1)
 
 if [[ -f "$DMG_PATH" ]]; then
   green "Build complete: $DMG_PATH"

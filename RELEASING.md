@@ -24,7 +24,7 @@ macOS **Gatekeeper** blocks apps that aren't properly signed by an Apple Develop
 
 > **"Wisp can't be opened because it is from an unidentified developer"**
 
-This happens because the release script uses **ad-hoc signing** (`codesign --sign -`) — fine for local testing, but macOS quarantines downloaded ad-hoc signed apps.
+This happens because builds are **ad-hoc signed** by default (`signingIdentity: "-"` in `tauri.conf.json`) — fine for local testing, but macOS quarantines downloaded ad-hoc signed apps.
 
 ### Can I fix this without a paid Apple Developer account?
 
@@ -83,18 +83,18 @@ This removes the warning completely. Users double-click the `.dmg` and it just w
 3. **Store notarytool credentials**
    ```bash
    # Generate an app-specific password at https://appleid.apple.com
-   xcrun notarytool store-credentials "AC_PASSWORD" \
+   xcrun notarytool store-credentials "wisp-notary" \
      --apple-id "your@email.com" \
      --team-id "ABCD123456" \
      --password "xxxx-xxxx-xxxx-xxxx"
    ```
 
-4. **Configure the signing script**
+4. **Tell the script which certificate to use** (optional if only one Developer ID Application certificate is installed)
    ```bash
-   # Edit scripts/sign-and-notarize.sh and set:
-   DEV_ID="Developer ID Application: Your Name (TEAM_ID)"
-   TEAM_ID="ABCD123456"
+   export WISP_SIGN_IDENTITY="Developer ID Application: Your Name (ABCD123456)"
+   export WISP_NOTARY_PROFILE="wisp-notary"   # default
    ```
+   Only **Developer ID Application** certificates can be notarized; "Apple Development" ones are rejected.
 
 **Release with notarization:**
 
@@ -102,7 +102,7 @@ This removes the warning completely. Users double-click the `.dmg` and it just w
 ./scripts/release.sh --notarize
 ```
 
-This signs the `.app` with your Developer ID, submits it to Apple's Notary Service, and **staples** the approval ticket directly to the `.app` and `.dmg`. Users never see a warning.
+This signs the `.app` with your Developer ID (hardened runtime), notarizes and staples it, then rebuilds the `.dmg` from the stapled app and notarizes and staples that too. Users never see a warning.
 
 ## How to release
 
@@ -177,18 +177,15 @@ If you don't want the script, do it manually:
 # 2. Build (tauri:build runs `npm run build` for the frontend first)
 npm run tauri:build
 
-# 3. Sign (ad-hoc — local testing only)
-codesign --force --deep --sign - \
-  --entitlements src-tauri/entitlements.plist \
-  src-tauri/target/release/bundle/macos/Wisp.app
+#    The app is ad-hoc signed during the build (local testing only).
 
-# 4. Create release on GitHub
+# 3. Create release on GitHub
 gh release create v0.1.1 \
   --title "Wisp v0.1.1" \
   src-tauri/target/release/bundle/dmg/*.dmg
 ```
 
-For notarized distribution, use the signing script instead of step 3:
+For notarized distribution, run the signing script between steps 2 and 3:
 
 ```bash
 ./scripts/sign-and-notarize.sh
@@ -198,9 +195,7 @@ For notarized distribution, use the signing script instead of step 3:
 
 | File | Description |
 |------|-------------|
-| `Wisp_*.dmg` | macOS app bundle — works on Apple Silicon (M1/M2/M3) and Intel |
-
-Note: We're building for Apple Silicon only right now since that's your dev machine. If you need a universal binary (Apple Silicon + Intel), let me know and we'll add cross-compilation steps.
+| `Wisp_*.dmg` | macOS app bundle — Apple Silicon (M1 or newer) only |
 
 ## Troubleshooting
 
@@ -221,3 +216,9 @@ Note: We're building for Apple Silicon only right now since that's your dev mach
 
 **Notarization fails with "The executable does not have the hardened runtime enabled"**
 → Make sure `src-tauri/entitlements.plist` exists and the signing script uses `--options runtime`.
+
+**Notarized build records no audio**
+→ The hardened runtime blocks the microphone unless `com.apple.security.device.audio-input` is in `src-tauri/entitlements.plist`.
+
+**macOS keeps asking for Accessibility after every build**
+→ Expected for ad-hoc builds: each build is a new code identity. Developer ID–signed builds keep the permission across updates.

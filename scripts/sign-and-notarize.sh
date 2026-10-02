@@ -1,95 +1,83 @@
 #!/bin/zsh
-# sign-and-notarize.sh — Sign Wisp with Apple Developer ID and submit for notarization.
-#
-# This removes the "Wisp can't be opened because it is from an unidentified developer"
-# Gatekeeper warning that users see with ad-hoc signed builds.
+# sign-and-notarize.sh — Sign Wisp with a Developer ID, notarize and staple
+# both the app and the DMG, so users never see a Gatekeeper warning.
 #
 # Prerequisites:
-#   1. Apple Developer account ($99/year): https://developer.apple.com
-#   2. Developer ID Application certificate installed in your Keychain:
-#      - In Xcode: Settings → Accounts → Manage Certificates → +
-#      - Or: https://developer.apple.com/account/resources/certificates/list
-#   3. App-specific password for notarytool:
-#      xcrun notarytool store-credentials "AC_PASSWORD" \
-#        --apple-id "your@email.com" \
-#        --team-id "TEAMID123456" \
-#        --password "app-specific-password"
+#   1. Apple Developer Program membership: https://developer.apple.com
+#   2. A "Developer ID Application" certificate in your Keychain
+#      (Xcode → Settings → Accounts → Manage Certificates → + → Developer ID Application).
+#      "Apple Development" certificates cannot be notarized.
+#   3. A notarytool keychain profile:
+#        xcrun notarytool store-credentials wisp-notary \
+#          --apple-id "you@example.com" --team-id "TEAMID1234" --password "app-specific-password"
+#
+# Configuration (environment variables):
+#   WISP_SIGN_IDENTITY   Certificate name, e.g. "Developer ID Application: Jane Doe (TEAMID1234)".
+#                        Optional when exactly one Developer ID Application identity is installed.
+#   WISP_NOTARY_PROFILE  notarytool keychain profile (default: wisp-notary)
 #
 # Usage:
-#   ./scripts/sign-and-notarize.sh
-#
-#   Or with the release script:
-#   ./scripts/release.sh --notarize
+#   ./scripts/sign-and-notarize.sh        # after `npm run tauri:build`
+#   ./scripts/release.sh --notarize       # full release
 
-set -e
+set -euo pipefail
+cd "$(dirname "$0")/.."
 
-# ── Configuration (EDIT THESE) ────────────────────────────────────────────────
+BUNDLE_DIR="src-tauri/target/release/bundle"
+APP_PATH="$BUNDLE_DIR/macos/Wisp.app"
+ENTITLEMENTS="src-tauri/entitlements.plist"
+NOTARY_PROFILE="${WISP_NOTARY_PROFILE:-wisp-notary}"
 
-# Your Developer ID certificate name. Find it with:
-#   security find-identity -v -p codesigning
-DEV_ID="Apple Development: ant.parisi@gmail.com (QQS65Z9HLX)"
+function fail() { echo "ERROR: $1" >&2; exit 1; }
 
-# Your Apple Team ID (10 characters). Find it at:
-#   https://developer.apple.com/account#MembershipDetailsCard
-TEAM_ID="TEAMID123456"
+[[ -d "$APP_PATH" ]] || fail "$APP_PATH not found. Build first with: npm run tauri:build"
 
-# Notary tool keychain profile name (from store-credentials above)
-NOTARY_PROFILE="AC_PASSWORD"
-
-# ── Auto-detect paths ─────────────────────────────────────────────────────────
-
-APP_PATH="src-tauri/target/release/bundle/macos/Wisp.app"
-DMG_PATH=$(ls src-tauri/target/release/bundle/dmg/*.dmg 2>/dev/null | head -1)
-ZIP_PATH="src-tauri/target/release/bundle/macos/Wisp-notarize.zip"
-
-if [[ ! -d "$APP_PATH" ]]; then
-    echo "ERROR: $APP_PATH not found. Build first with: npm run tauri:build"
-    exit 1
+# ── Signing identity ─────────────────────────────────────────────────────────
+IDENTITY="${WISP_SIGN_IDENTITY:-}"
+if [[ -z "$IDENTITY" ]]; then
+  IDENTITIES=("${(@f)$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p')}")
+  IDENTITIES=(${IDENTITIES:#})
+  (( ${#IDENTITIES} == 1 )) || fail "Set WISP_SIGN_IDENTITY (found ${#IDENTITIES} Developer ID Application identities)."
+  IDENTITY="${IDENTITIES[1]}"
 fi
+[[ "$IDENTITY" == "Developer ID Application:"* ]] \
+  || fail "'$IDENTITY' is not a Developer ID Application certificate; Apple only notarizes those."
 
-if [[ "$DEV_ID" == "Developer ID Application: Your Name (TEAM_ID)" ]]; then
-    echo "ERROR: You need to edit DEV_ID in this script first."
-    echo ""
-    echo "Find your certificate name with:"
-    echo "  security find-identity -v -p codesigning"
-    echo ""
-    echo "Then edit scripts/sign-and-notarize.sh and set DEV_ID and TEAM_ID."
-    exit 1
-fi
+function notarize() {
+  echo "Submitting $1 to the Apple notary service (this can take a few minutes)..."
+  xcrun notarytool submit "$1" --keychain-profile "$NOTARY_PROFILE" --wait
+}
 
-echo "Signing .app with Developer ID: $DEV_ID..."
-codesign --force --deep --sign "$DEV_ID" \
-    --options runtime \
-    --entitlements src-tauri/entitlements.plist \
-    "$APP_PATH"
-
-echo "Verifying signature..."
+# ── App: sign (hardened runtime) → notarize → staple ─────────────────────────
+echo "Signing Wisp.app with: $IDENTITY"
+codesign --force --deep --timestamp --options runtime \
+  --entitlements "$ENTITLEMENTS" --sign "$IDENTITY" "$APP_PATH"
 codesign --verify --deep --strict "$APP_PATH"
-spctl -a -vv "$APP_PATH" || true
 
-echo "Creating zip for notarization..."
-ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "$ZIP_PATH"
-
-echo "Submitting to Apple Notary Service..."
-xcrun notarytool submit "$ZIP_PATH" \
-    --keychain-profile "$NOTARY_PROFILE" \
-    --team-id "$TEAM_ID" \
-    --wait
-
-echo "Stapling ticket to app..."
+ZIP_PATH="$BUNDLE_DIR/macos/Wisp-notarize.zip"
+ditto -c -k --keepParent "$APP_PATH" "$ZIP_PATH"
+notarize "$ZIP_PATH"
+rm -f "$ZIP_PATH"
 xcrun stapler staple "$APP_PATH"
 
-# Also staple the DMG if it exists
-if [[ -f "$DMG_PATH" ]]; then
-    echo "Stapling ticket to DMG..."
-    xcrun stapler staple "$DMG_PATH"
-    echo ""
-    echo "✅ Done. Both app and DMG are signed, notarized, and stapled."
-    echo "   DMG: $DMG_PATH"
-else
-    echo ""
-    echo "✅ Done. App is signed, notarized, and stapled."
-    echo "   (DMG not found — run 'npm run tauri:build' to create one)"
-fi
+# ── DMG: rebuild from the stapled app → sign → notarize → staple ─────────────
+# The DMG produced by `tauri build` contains the app as it was *before*
+# signing, so it must be recreated.
+# Overwrite the DMG tauri produced (release.sh uploads that path).
+DMG_PATH=$(ls "$BUNDLE_DIR"/dmg/*.dmg 2>/dev/null | head -1)
+[[ -n "$DMG_PATH" ]] || DMG_PATH="$BUNDLE_DIR/dmg/Wisp_$(node -p "require('./package.json').version")_aarch64.dmg"
+STAGING=$(mktemp -d)
+trap 'rm -rf "$STAGING"' EXIT
+ditto "$APP_PATH" "$STAGING/Wisp.app"
+ln -s /Applications "$STAGING/Applications"
+mkdir -p "$(dirname "$DMG_PATH")"
+rm -f "$DMG_PATH"
+hdiutil create -volname "Wisp" -srcfolder "$STAGING" -ov -format UDZO "$DMG_PATH" >/dev/null
 
-rm -f "$ZIP_PATH"
+codesign --force --timestamp --sign "$IDENTITY" "$DMG_PATH"
+notarize "$DMG_PATH"
+xcrun stapler staple "$DMG_PATH"
+
+spctl --assess --type open --context context:primary-signature -vv "$DMG_PATH"
+echo ""
+echo "✅ Signed, notarized and stapled: $DMG_PATH"
