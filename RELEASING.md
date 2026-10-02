@@ -191,6 +191,21 @@ For notarized distribution, run the signing script between steps 2 and 3:
 ./scripts/sign-and-notarize.sh
 ```
 
+## Signing without a Developer ID (self-signed)
+
+Ad-hoc builds get a new code identity on every build, so macOS forgets the
+Accessibility grant each time. A free self-signed certificate fixes that
+(Gatekeeper still shows the first-launch warning — only a Developer ID removes it):
+
+1. Keychain Access → select the **login** keychain → menu **Keychain Access → Certificate Assistant → Create a Certificate…**
+2. Name `Wisp Self-Signed`, Identity Type **Self Signed Root**, Certificate Type **Code Signing** → Create.
+
+`npm run tauri:build` (via `scripts/tauri-build.sh`) signs with it automatically
+when it's installed; otherwise it falls back to ad-hoc. Set
+`APPLE_SIGNING_IDENTITY` to override. Keep the certificate (export it from
+Keychain Access) — signing updates with a different certificate makes macOS
+ask users for permissions again.
+
 ## The release asset
 
 | File | Description |

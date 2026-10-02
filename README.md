@@ -27,9 +27,9 @@ Transcription runs entirely on-device using [Whisper](https://github.com/openai/
 
 ## Installation
 
-Download the latest release from the [Releases](../../releases) page and open the `.dmg`.
-
-On first launch Wisp downloads its models (~3.5 GB) and walks you through granting the required permissions.
+1. Download the latest `.dmg` from the [Releases](../../releases) page, open it and drag **Wisp** to **Applications**.
+2. Open Wisp. Because it isn't notarized by Apple yet, macOS blocks the first launch — click **Done**, then go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to the Wisp message, and confirm. You only need to do this once.
+3. On first launch Wisp downloads its models (~3.5 GB) and walks you through granting the required permissions.
 
 ---
 

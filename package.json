@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "tauri:dev": "DYLD_LIBRARY_PATH=\"/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.5/macosx:$DYLD_LIBRARY_PATH\" tauri dev",
-    "tauri:build": "DYLD_LIBRARY_PATH=\"/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.5/macosx:$DYLD_LIBRARY_PATH\" tauri build",
+    "tauri:build": "./scripts/tauri-build.sh",
     "lint": "eslint '*.html' 'src/**/*.js' --ext .html,.js",
     "lint:fix": "eslint '*.html' 'src/**/*.js' --ext .html,.js --fix",
     "format": "prettier --write '*.html' 'src/**/*.js'",
