@@ -46,7 +46,7 @@ cat > /tmp/bump_cargo.py << 'PYEOF'
 import sys, re
 with open(sys.argv[1], 'r') as f:
     content = f.read()
-content = re.sub(r'^version = "[^"]+"', 'version = "' + sys.argv[2] + '"', content, count=1)
+content = re.sub(r'^version = "[^"]+"', 'version = "' + sys.argv[2] + '"', content, count=1, flags=re.M)
 with open(sys.argv[1], 'w') as f:
     f.write(content)
 PYEOF

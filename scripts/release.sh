@@ -78,7 +78,7 @@ if [[ "$SKIP_BUMP" == false ]]; then
   python3 -c "
 import re
 with open('src-tauri/Cargo.toml', 'r') as f: c = f.read()
-c = re.sub(r'^version = \"[^\"]+\"', 'version = \"$NEW\"', c, count=1)
+c = re.sub(r'^version = \"[^\"]+\"', 'version = \"$NEW\"', c, count=1, flags=re.M)
 with open('src-tauri/Cargo.toml', 'w') as f: f.write(c)
 "
 
