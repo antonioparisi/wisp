@@ -20,5 +20,4 @@ if [[ -z "${APPLE_SIGNING_IDENTITY:-}" ]]; then
 fi
 echo "Signing identity: ${APPLE_SIGNING_IDENTITY:-ad-hoc}"
 
-export DYLD_LIBRARY_PATH="/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.5/macosx:${DYLD_LIBRARY_PATH:-}"
 exec npx tauri build "$@"

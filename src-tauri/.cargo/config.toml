@@ -1,17 +1,7 @@
-[target.aarch64-apple-darwin]
-rustflags = [
-  "-C", "link-arg=-Wl,-rpath,@executable_path/../Frameworks",
-]
-
-[target.x86_64-apple-darwin]
-rustflags = [
-  "-C", "link-arg=-Wl,-rpath,@executable_path/../Frameworks",
-]
-
 [env]
 # Build ggml (whisper.cpp / llama.cpp) for any Apple Silicon Mac, not just the
-# build machine. GGML_NATIVE defaults to ON, i.e. -mcpu=native: built on an M4
-# that enables SME/i8mm, and the release then aborts on M1–M3 Macs.
+# build machine. GGML_NATIVE defaults to ON, i.e. -mcpu=native, which would
+# tie release builds to the build machine's CPU (e.g. SME/i8mm on an M4).
 GGML_NATIVE = { value = "OFF", force = true }
 MACOSX_DEPLOYMENT_TARGET = { value = "13.0", force = true }
 CXXFLAGS = { value = "-mmacosx-version-min=13.0", force = true }

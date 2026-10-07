@@ -21,8 +21,11 @@ fn main() {
             println!("cargo:rustc-link-search=native={}", lib_path.display());
         }
 
-        println!("cargo:rustc-link-arg=-Wl,-rpath,@executable_path/../../Resources/scripts");
-        println!("cargo:rustc-link-arg=-Wl,-rpath,/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.5/macosx");
+        // ScreenCaptureKit's Swift code links `@rpath/libswift_Concurrency.dylib`.
+        // Resolve it from the OS (present since macOS 12) — never from a path
+        // that only exists on the build machine, like an Xcode toolchain:
+        // without Xcode installed the app would fail to launch at all.
+        println!("cargo:rustc-link-arg=-Wl,-rpath,/usr/lib/swift");
 
         // Link clang runtime to satisfy Objective-C @available checks from Metal backend
         if let Ok(output) = std::process::Command::new("clang")
