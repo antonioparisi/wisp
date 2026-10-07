@@ -241,12 +241,17 @@ pub fn run() {
                 let loaded = WhisperContext::new_with_params(model_path(), ctx_params)
                     .map_err(|e| format!("{e:?}"))
                     .and_then(|ctx| {
+                        // The Metal device exists from here on. Arm the exit
+                        // workaround now, not after `create_state`: on a new Mac
+                        // the first Core ML compile inside it can take minutes,
+                        // and quitting meanwhile used to crash in ggml's
+                        // destructor.
+                        exit_without_native_destructors();
                         let ws = ctx.create_state().map_err(|e| format!("{e:?}"))?;
                         Ok((ctx, ws))
                     });
                 match loaded {
                     Ok((ctx, mut ws)) => {
-                        exit_without_native_destructors();
                         warm_up(&mut ws);
                         *dictation_state_bg.lock() = Some(ws);
                         *ctx_cell_bg.lock() = Some(Arc::new(ctx));

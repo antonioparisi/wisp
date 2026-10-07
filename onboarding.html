@@ -685,20 +685,15 @@
         box.classList.add('active');
         text.textContent = 'Loading model into Neural Engine…';
 
-        let attempts = 0;
-        const maxAttempts = 300; // ~4 minutes safety cap
-
-        // Poll whisper_ready
+        // No time limit: the first Core ML compile on a new Mac can take several
+        // minutes. Real failures arrive as `model-load-error`.
+        const startedAt = Date.now();
         let checking = false;
         const timer = setInterval(async () => {
           if (checking) return;
-          attempts++;
-          if (attempts > maxAttempts) {
-            stopCompileWatch();
-            box.classList.remove('active');
-            text.textContent = 'Model loading timed out. Please restart the app.';
-            showRetryButton();
-            return;
+          if (Date.now() - startedAt > 45000) {
+            text.textContent =
+              'Preparing the Neural Engine. The first time on a new Mac this can take a few minutes — please keep Wisp open.';
           }
           checking = true;
           try {
