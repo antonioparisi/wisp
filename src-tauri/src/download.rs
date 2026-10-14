@@ -87,3 +87,22 @@ fn stream_to_file(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    /// Real HTTPS request through the app's TLS stack (reqwest + rustls).
+    /// `cargo test --lib -- --ignored tls_handshake_works`
+    #[test]
+    #[ignore = "needs network"]
+    fn tls_handshake_works() {
+        let resp = reqwest::blocking::Client::new()
+            .head("https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin")
+            .send()
+            .expect("HTTPS request");
+        assert!(
+            resp.status().is_success() || resp.status().is_redirection(),
+            "{}",
+            resp.status()
+        );
+    }
+}
