@@ -70,6 +70,8 @@ npm run tauri:build
 
 The first build will take a while — whisper.cpp compiles from source with Core ML support.
 
+Builds from source send **no analytics**: the PostHog key is only compiled in when `VITE_POSTHOG_KEY` is set (see `.env.example`).
+
 ---
 
 ## Stack

@@ -43,7 +43,12 @@ function check_prereqs() {
   command -v cargo >/dev/null 2>&1 || { red "cargo not found. Install Rust."; exit 1; }
   command -v gh >/dev/null 2>&1 || { red "gh (GitHub CLI) not found. Install: brew install gh"; exit 1; }
   gh auth status >/dev/null 2>&1 || { red "gh not authenticated. Run: gh auth login"; exit 1; }
+  # Release builds must ship with analytics: the key comes from .env (gitignored).
+  grep -q '^VITE_POSTHOG_KEY=phc_' .env 2>/dev/null \
+    || { red "VITE_POSTHOG_KEY missing from .env — copy .env.example and fill it in."; exit 1; }
 }
+
+check_prereqs
 
 # ── Version bump ──────────────────────────────────────────────────────────────
 

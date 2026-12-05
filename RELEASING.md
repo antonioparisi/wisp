@@ -16,6 +16,9 @@ gh --version           # GitHub CLI
 
 # Authenticate GitHub CLI (one-time)
 gh auth login
+
+# Analytics key (one-time): release builds refuse to start without it
+cp .env.example .env   # then set VITE_POSTHOG_KEY to the PostHog project key
 ```
 
 ## The Gatekeeper problem

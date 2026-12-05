@@ -4,17 +4,21 @@
 //! lifecycle even when no webview is visible. Events never contain
 //! transcript text or audio.
 //!
-//! The API key below is a **public write-only key** — it can only send
-//! events, never read data. This is the standard pattern for client-side
-//! analytics (`PostHog`, Mixpanel, Amplitude, etc.).
+//! The project key is baked in at compile time from `VITE_POSTHOG_KEY`
+//! (the same variable the webviews read; `scripts/tauri-build.sh` loads it
+//! from `.env`). Builds without it — dev builds, forks — send nothing.
+//! It is a public write-only key: it can send events, never read data.
 
 use serde_json::json;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
 use std::time::Duration;
 
-const POSTHOG_KEY: &str = "phc_vVFgNCZC6nxfwGJcCVKr5Bw5cuqzd9BdnjkVsKCdgxLJ";
-const POSTHOG_HOST: &str = "https://eu.i.posthog.com";
+const POSTHOG_KEY: Option<&str> = option_env!("VITE_POSTHOG_KEY");
+const POSTHOG_HOST: &str = match option_env!("VITE_POSTHOG_HOST") {
+    Some(host) => host,
+    None => "https://eu.i.posthog.com",
+};
 
 static ENABLED: AtomicBool = AtomicBool::new(true);
 
@@ -25,13 +29,16 @@ pub(crate) fn set_enabled(enabled: bool) {
 
 /// Fire an analytics event asynchronously (fire-and-forget).
 /// Never blocks the caller; failures are silently ignored. No-op when the
-/// user has opted out.
+/// user has opted out or the build has no key.
 pub(crate) fn track(event: &str, properties: Option<serde_json::Value>) {
+    let Some(key) = POSTHOG_KEY.filter(|k| !k.is_empty()) else {
+        return;
+    };
     if !ENABLED.load(Ordering::Relaxed) {
         return;
     }
     let payload = json!({
-        "api_key": POSTHOG_KEY,
+        "api_key": key,
         "event": event,
         "distinct_id": distinct_id(),
         "properties": properties.unwrap_or_else(|| json!({})),
