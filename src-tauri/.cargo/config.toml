@@ -6,3 +6,9 @@ GGML_NATIVE = { value = "OFF", force = true }
 MACOSX_DEPLOYMENT_TARGET = { value = "13.0", force = true }
 CXXFLAGS = { value = "-mmacosx-version-min=13.0", force = true }
 CFLAGS = { value = "-mmacosx-version-min=13.0", force = true }
+# llama.cpp only uses OpenSSL for its HTTPS model downloader, which Wisp never
+# calls. Keep it out: its bundled cpp-httplib doesn't compile against
+# OpenSSL 4 (Homebrew's openssl@4, now on GitHub's macOS runners), and a
+# linked Homebrew OpenSSL would not exist on users' Macs.
+# llama-cpp-sys-2 forwards CMAKE_* env vars to CMake as -D defines.
+CMAKE_DISABLE_FIND_PACKAGE_OpenSSL = { value = "TRUE", force = true }
